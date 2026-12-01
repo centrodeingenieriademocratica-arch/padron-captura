@@ -1,34 +1,55 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0F6B5C"><link rel="manifest" href="manifest.json">
-<title>Padrón — Captura</title>
+<meta name="theme-color" content="#132a4e"><meta name="apple-mobile-web-app-title" content="Padrón"><link rel="manifest" href="manifest.json">
+<title>Padrón de beneficiarios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;600&display=swap">
 <style>
-:root{--bg:#EEF1F4;--card:#fff;--ink:#14202B;--mut:#5B6B79;--line:#C9D2DA;--ac:#0F6B5C;--er:#B3261E;--ok:#1E7A3C;--wn:#9A5B00}
-@media(prefers-color-scheme:dark){:root{--bg:#10171D;--card:#1A242C;--ink:#E8EEF2;--mut:#9DB0BE;--line:#33444F;--ac:#4CB8A3;--er:#FF8A80;--ok:#7BD58D;--wn:#F2B35C}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:560px;margin:0 auto;padding:14px}
-.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
-h1{font-size:20px;margin:4px 0 10px}h2{font-size:16px;margin:0 0 10px}
-label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
-input,select,textarea{width:100%;min-height:46px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
-input[type=checkbox]{width:22px;min-height:22px;margin-right:8px;vertical-align:middle}
-.ck{display:flex;align-items:center;margin:8px 0;color:var(--ink);font-size:16px}
-button{min-height:48px;padding:0 16px;font:inherit;font-weight:600;border-radius:8px;border:0;background:var(--ac);color:#fff;width:100%;margin-top:10px}
+/* Estilo CID (estándar del Arquitecto): marino, cian, azul y verde; Bricolage Grotesque en títulos, Inter en texto; una columna de 680 px; modo oscuro. */
+:root{--bg:#EEF2F7;--card:#fff;--ink:#132a4e;--mut:#4F5F76;--line:#CBD5E1;--ac:#132a4e;--onac:#fff;--hd:#132a4e;--ve:#1aae7a;--er:#B3261E;--ok:#11815a;--wn:#8A5300;--foco:#2f9fea}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1628;--card:#13233D;--ink:#E6EDF7;--mut:#A9B8CD;--line:#2A3D5C;--ac:#35c3ea;--onac:#0B1628;--hd:#0E1E38;--ve:#3fd39c;--er:#FF8A80;--ok:#5fd6a6;--wn:#F2B35C;--foco:#35c3ea;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--hd);color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:3px solid var(--ve)}
+header .in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header .tx{flex:1;min-width:0}header b{display:block;font:700 17px/1.2 "Bricolage Grotesque",Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header small{display:block;font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chip{width:auto;min-height:36px;margin:0;padding:0 12px;border-radius:18px;background:#ffffff26;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+#chip[hidden]{display:none}
+main{max-width:680px;margin:0 auto;padding:14px 16px 90px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+h1,h2{font-family:"Bricolage Grotesque",Inter,sans-serif;letter-spacing:-.01em}h1{font-size:21px;margin:2px 0 10px}h2{font-size:17px;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+.ob{font-size:12px;color:var(--er);margin-left:4px}
+input,select,textarea{width:100%;min-height:48px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+input.bad,select.bad{border:2px solid var(--er)}
+input[type=checkbox]{width:24px;min-height:24px;margin-right:10px;vertical-align:middle;accent-color:var(--ve);flex:none}
+.ck{display:flex;align-items:center;margin:8px 0;color:var(--ink);font-size:16px;min-height:32px}
+button{min-height:50px;padding:0 16px;font:inherit;font-weight:600;border-radius:10px;border:0;background:var(--ac);color:var(--onac);width:100%;margin-top:10px;cursor:pointer}
 button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}
-#m{padding:10px;border-radius:8px;margin:10px 0;display:none}#m.e{display:block;background:#B3261E22;color:var(--er)}#m.o{display:block;background:#1E7A3C22;color:var(--ok)}#m.w{display:block;background:#9A5B0022;color:var(--wn)}
-.r{display:flex;gap:8px}.r>*{flex:1}.st{font-size:14px;color:var(--mut)}.it{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+button.chico{width:auto;min-height:40px;margin:6px 6px 0 0;padding:0 12px;font-size:14px}
+button:disabled{opacity:.55}
+summary{cursor:pointer;min-height:32px;padding:4px 0}
+#m{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:9;max-width:648px;margin:0 auto;padding:12px 14px;border-radius:10px;display:none;box-shadow:0 4px 18px #0005;font-weight:600;pointer-events:none}
+#m.e{display:block;background:var(--er);color:#fff}#m.o{display:block;background:var(--ok);color:#fff}#m.w{display:block;background:#e0a030;color:#132a4e}
+@media(prefers-color-scheme:dark){#m.e,#m.o{color:#0B1628}}
+.r{display:flex;gap:8px}.r>*{flex:1;min-width:0}.st{font-size:14px;color:var(--mut)}.it{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .p{color:var(--wn)}.v{color:var(--ok)}.x{color:var(--er)}
-#ex{border-color:var(--ok);margin:12px 0 0}
+#ex{border:2px solid var(--ok);margin:12px 0 0}
 input[readonly]{opacity:.65}
-</style></head><body><main>
-<div id="m"></div>
+</style></head><body>
+<header><div class="in"><div class="tx"><b id="mun">Padrón de beneficiarios</b><small id="quien">Captura de beneficiarios</small></div>
+<button id="chip" type="button" onclick="sync(true)" hidden></button></div></header>
+<div id="m" role="status" aria-live="polite"></div><main>
 <section id="login" class="c" hidden><h1 id="tl">Padrón de beneficiarios</h1>
-<label for="k">Su clave de capturista</label><input id="k" autocomplete="off" autocapitalize="characters" spellcheck="false">
-<button onclick="entrar()">Entrar</button><p class="st">Necesita señal solo para entrar la primera vez.</p></section>
+<p class="st">Si su administrador le mandó un enlace, ábralo: entra solo, sin escribir nada.</p>
+<label for="k">O escriba su clave de 10 caracteres</label><input id="k" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10">
+<button onclick="entrar()">Entrar</button><p class="st">Necesita señal solo para entrar la primera vez. Después funciona sin señal.</p></section>
 <section id="app" hidden>
-<div class="c"><div class="r"><div><b id="quien"></b><div class="st" id="mun"></div></div></div>
-<div class="st" id="est" style="margin-top:6px"></div>
+<div class="c"><h2>Envío al servidor</h2>
+<div class="st" id="est"></div>
 <button class="s" onclick="sync(true)">Enviar pendientes ahora</button></div>
 <div class="c" id="evc"><h2>Apoyos y eventos</h2>
 <div class="st" id="evn"></div>
@@ -61,25 +82,26 @@ input[readonly]{opacity:.65}
 <label for="fi">Credencial INE (frente), opcional</label><input id="fi" type="file" accept="image/*" capture="environment" onchange="leerIne()">
 <label for="fr">Credencial INE (reverso), opcional</label><input id="fr" type="file" accept="image/*" capture="environment">
 <div class="st" id="os">Al tomar la foto se leen los datos en el teléfono y se llenan los campos. Revíselos siempre.</div>
-<label for="curp">CURP (opcional; sin CURP queda incompleto)</label><input id="curp" maxlength="18" autocapitalize="characters" autocomplete="off">
+<label for="curp">CURP (opcional; sin CURP queda incompleto)</label><input id="curp" maxlength="18" autocapitalize="characters" autocomplete="off" spellcheck="false">
+<div class="st" id="cs" aria-live="polite"></div>
 <div id="ex" class="c" hidden><b>Ya registrado: <span id="exn"></span></b>
 <div class="st">No capture sus datos otra vez. Solo registre el apoyo nuevo abajo.</div>
 <button class="s" onclick="noEs()">No es esta persona (corregir CURP)</button></div>
 <div id="dp">
-<label for="nom">Nombre completo</label><input id="nom" autocomplete="off">
-<div class="r"><div><label for="nac">Fecha de nacimiento</label><input id="nac" type="date" min="1900-01-01"></div>
-<div><label for="sx">Sexo</label><select id="sx"></select></div></div>
+<label for="nom">Nombre completo (nombre y apellidos)<span class="ob">obligatorio</span></label><input id="nom" autocomplete="off">
+<div class="r"><div><label for="nac">Fecha de nacimiento<span class="ob">obligatorio</span></label><input id="nac" type="date" min="1900-01-01"></div>
+<div><label for="sx">Sexo<span class="ob">obligatorio</span></label><select id="sx"></select></div></div>
 <div class="st" id="dc"></div>
 <label for="loc">Localidad</label><input id="loc" list="dl-loc" autocomplete="off"><datalist id="dl-loc"></datalist>
-<label for="tel">Teléfono (opcional)</label><input id="tel" type="tel">
+<label for="tel">Teléfono a 10 dígitos (opcional)</label><input id="tel" type="tel" inputmode="tel" autocomplete="off" maxlength="16">
 <label for="mail">Correo (opcional)</label><input id="mail" type="email" autocomplete="off">
 <label for="dir">Domicilio (calle y número)</label><input id="dir" autocomplete="off">
 <div class="r"><div><label for="col">Colonia</label><input id="col" autocomplete="off"></div><div><label for="cp">Código postal</label><input id="cp" inputmode="numeric" maxlength="5"></div></div>
 <label>Grupos poblacionales</label><div id="gr"></div>
 <input id="gro" maxlength="80" placeholder="Escriba cuál otro grupo" hidden>
-<label>Foto de la persona</label><input id="fb" type="file" accept="image/*" capture="user">
+<label for="fb">Foto de la persona (opcional)</label><input id="fb" type="file" accept="image/*" capture="user">
 </div>
-<div id="ubb"><label>Ubicación del domicilio</label><button class="s" onclick="geo()" id="bg" style="margin-top:0">Estoy en el domicilio: tomar ubicación GPS</button><div class="st" id="gs">Sin ubicación todavía (obligatoria)</div>
+<div id="ubb"><label>Ubicación del domicilio<span class="ob">obligatorio</span></label><button class="s" onclick="geo()" id="bg" style="margin-top:0">Estoy en el domicilio: tomar ubicación GPS</button><div class="st" id="gs">Sin ubicación todavía (obligatoria)</div>
 <button class="s" onclick="sinGps()" id="bn">No estoy en el domicilio o no hay GPS</button>
 <div id="sgb" hidden>
 <label for="mg">¿Por qué no se toma aquí la ubicación?</label><select id="mg"></select>
@@ -91,19 +113,19 @@ input[readonly]{opacity:.65}
 <div id="evs"><label for="evt">Apoyo que recibe</label><select id="evt"></select>
 <button class="s" onclick="$('evf').hidden=false;$('evc').scrollIntoView({behavior:'smooth'});$('en').focus()">¿No está en la lista? Darlo de alta</button></div>
 <div class="st" id="evd">Los apoyos los dan de alta las áreas del ayuntamiento. Si no aparece, avise a su administrador.</div>
-<div id="mob" hidden><label for="mo">Monto entregado ($)</label><input id="mo" type="number" inputmode="decimal" min="0"></div>
-<label>Foto del apoyo entregado</label><input id="fa" type="file" accept="image/*" capture="environment"></div>
+<div id="mob" hidden><label for="mo">Monto entregado ($)<span class="ob">obligatorio</span></label><input id="mo" type="number" inputmode="decimal" min="0"></div>
+<label for="fa">Foto del apoyo entregado (opcional)</label><input id="fa" type="file" accept="image/*" capture="environment"></div>
 <label for="no">Notas (opcional)</label><input id="no">
 <details id="avt" hidden style="margin-top:14px"><summary>Ver aviso de privacidad</summary><div class="st" id="avx" style="white-space:pre-wrap;margin-top:6px"></div></details>
-<div class="ck" style="margin-top:14px"><input type="checkbox" id="av"><label for="av" style="margin:0;color:var(--ink)">Le informé a la persona el aviso de privacidad</label></div>
+<div class="ck" style="margin-top:14px"><input type="checkbox" id="av"><label for="av" style="margin:0;color:var(--ink)">Le informé a la persona el aviso de privacidad<span class="ob">obligatorio</span></label></div>
 <button onclick="guardar()" id="bs">Guardar registro</button></div>
 <div id="adm" hidden>
 <details class="c"><summary><b>Enlaces de capturistas (administrador)</b></summary>
 <div class="st">Cree un enlace por persona y mándeselo (WhatsApp, por ejemplo): solo se muestra una vez. Esa persona entra con solo tocarlo, sin escribir nada.</div>
 <label for="cn">Nombre del capturista</label><input id="cn">
-<div class="ck" style="margin-top:10px"><input type="checkbox" id="cr"><label for="cr" style="margin:0;color:var(--ink)">También puede dar claves e importar Excel (administrador)</label></div>
-<button class="s" onclick="creaClave()">Crear clave</button><div id="cv" style="font-size:1.4em;font-weight:700;letter-spacing:2px;margin-top:8px"></div>
-<button class="s" onclick="verClaves()">Ver claves activas</button><div id="cl"></div></details>
+<div class="ck" style="margin-top:10px"><input type="checkbox" id="cr"><label for="cr" style="margin:0;color:var(--ink)">También puede crear enlaces e importar Excel (administrador)</label></div>
+<button class="s" onclick="creaClave()">Crear enlace</button><div id="cv" style="margin-top:8px"></div>
+<button class="s" onclick="verClaves()">Ver capturistas activos</button><div id="cl"></div></details>
 <details class="c"><summary><b>Importar lista de Excel (histórico)</b></summary>
 <div class="st">Suba la lista tal como la tenga (Excel o CSV). Se guarda completa en la hoja del ayuntamiento y cada persona pasa al padrón; quien ya estaba no se duplica. Necesita señal.</div>
 <label for="xf">Archivo</label><input id="xf" type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv" onchange="xLee()">
@@ -125,22 +147,30 @@ const M=(()=>{const ok=x=>/^[A-Z0-9]{12}$/.test(x||""),p=new URLSearchParams(loc
  try{if(ok(p))localStorage.setItem("m",p);g=localStorage.getItem("m")}catch(e){}return ok(p)?p:ok(g)?g:""})();
 /* El enlace siempre lleva la dirección del servidor: así, al "Agregar a pantalla de inicio" (sobre todo en iPhone, que guarda aparte), la app abre conectada. */
 if(!API.startsWith("PEGUE")){const q=new URLSearchParams(location.search);if(q.get("srv")!==API||(M&&q.get("m")!==M)){q.set("srv",API);if(M)q.set("m",M);history.replaceState(null,"",location.pathname+"?"+q)}
- try{const m={name:"Padrón de beneficiarios",short_name:"Padrón",start_url:location.origin+location.pathname+"?srv="+encodeURIComponent(API)+(M?"&m="+M:""),display:"standalone",background_color:"#EEF1F4",theme_color:"#0F6B5C",lang:"es",
-  icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230F6B5C'/%3E%3Cpath d='M30 52l14 14 28-30' stroke='white' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",sizes:"any",type:"image/svg+xml"}]};
+ try{const m={name:"Padrón de beneficiarios",short_name:"Padrón",start_url:location.origin+location.pathname+"?srv="+encodeURIComponent(API)+(M?"&m="+M:""),display:"standalone",background_color:"#EEF2F7",theme_color:"#132a4e",lang:"es",
+  icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23132a4e'/%3E%3Cpath d='M30 52l14 14 28-30' stroke='white' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='74' cy='26' r='6' fill='%2335c3ea'/%3E%3C/svg%3E",sizes:"any",type:"image/svg+xml",purpose:"any maskable"}]};
   document.querySelector('link[rel="manifest"]').href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"}))}catch(e){}}
 const MOTIVOS=["Captura fuera del domicilio (oficina, evento)","GPS sin señal o no funciona","La persona no permitió tomar la ubicación","Domicilio de difícil acceso","Otro (explicar en Notas)"];
 const SEXOS=["Mujer","Hombre"];
 /* Grupos de base; se suman los que el ayuntamiento agregue en Catalogos (tipo grupo). "Otro" pide escribirlo. */
 const GRUPOS=["Persona adulta mayor", "Persona con discapacidad", "Mujer jefa de familia", "Mujer", "Madre soltera", "Persona indígena", "Persona afromexicana", "Persona joven", "Niñas y niños", "Estudiante", "Campesino o productor rural", "Comerciante o locatario", "Emprendedor o microempresario", "Persona trabajadora", "Persona desempleada", "Persona migrante o retornada", "Persona en situación de calle", "Deportista", "Artesano", "Persona artista o cultural", "Familia en situación de vulnerabilidad", "Persona con enfermedad crónica", "Persona con necesidad de vivienda", "Habitante de comunidad rural con rezago", "Persona cuidadora", "Víctima de violencia", "Persona LGBTTTIQ+", "Persona viuda", "Niñas, niños u adolescentes en orfandad", "Persona pensionada o jubilada", "Mujer embarazada o lactante", "Persona jornalera agrícola", "Persona trabajadora del hogar", "Ganadero o apicultor", "Transportista o taxista", "Persona en rehabilitación por adicciones", "Persona liberada de un centro penitenciario", "Persona damnificada por desastre", "Colectivo u organización civil", "Grupo religioso"],OTRO="Otro (especificar)";
 const CURP=/^[A-Z]{4}\d{6}[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d$/,$=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let S=null,GP=null,busy=false,EX=null,PERS=null;
+let S=null,GP=null,busy=false,busy2=false,EX=null,PERS=null;
 const DB=new Promise((ok,er)=>{const r=indexedDB.open("padron",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("cola",{keyPath:"id"});d.createObjectStore("meta");d.createObjectStore("hist",{keyPath:"id"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
 const tx=async(s,m,f)=>{const d=await DB;return new Promise((ok,er)=>{const t=d.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>er(t.error)})};
 const put=(s,v,k)=>tx(s,"readwrite",o=>o.put(v,k)),get=(s,k)=>tx(s,"readonly",o=>o.get(k)),all=s=>tx(s,"readonly",o=>o.getAll()),del=(s,k)=>tx(s,"readwrite",o=>o.delete(k));
-function msg(t,c){const m=$("m");m.className=c||"";m.textContent=t;if(t)window.scrollTo(0,0)}
+/* Aviso flotante abajo (no mueve la pantalla). Los errores duran más. */
+function msg(t,c){const m=$("m");clearTimeout(msg.t);m.className=t?(c||"o"):"";m.textContent=t||"";m.setAttribute("role",c==="e"?"alert":"status");
+ if(t)msg.t=setTimeout(()=>{m.className=""},c==="e"?9000:c==="w"?7000:5000)}
+/* Dato que falta o está mal: aviso, el campo en rojo y el cursor ahí. */
+function falta(id,t){msg(t,"e");const el=$(id);if(!el)return;el.classList.add("bad");el.scrollIntoView({behavior:"smooth",block:"center"});try{el.focus({preventScroll:true})}catch(e){}
+ const q=()=>{el.classList.remove("bad");["input","change","click"].forEach(t=>el.removeEventListener(t,q))};["input","change","click"].forEach(t=>el.addEventListener(t,q))}
+/* Identificador al azar de este teléfono, para el freno de claves equivocadas (no identifica a la persona). */
+const DV=(()=>{try{let d=localStorage.getItem("dv");if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,"0")).join("").slice(0,20);localStorage.setItem("dv",d)}return d}catch(e){return""}})();
+const FRENO="Demasiados intentos con una clave equivocada desde este teléfono. Espere 15 minutos e intente de nuevo.";
 /* Modo demostración: si no se ha pegado la URL del servidor, responde con datos de ejemplo y no envía nada a ningún lado. */
 const DEMO=API.startsWith("PEGUE");
-if(DEMO){const d=document.createElement("div");d.className="c";d.style.cssText="border-color:var(--wn);color:var(--wn)";d.textContent="MODO DEMOSTRACIÓN: use cualquier clave. Los datos no se envían a ningún servidor. Para probar que ya está registrada una persona, escriba el CURP GOMA800101HPLRRN09.";document.querySelector("main").prepend(d)}
+if(DEMO){const d=document.createElement("div");d.className="c";d.style.cssText="border:2px solid #e0a030;color:var(--ink)";d.textContent="MODO DEMOSTRACIÓN: use cualquier clave. Los datos no se envían a ningún servidor. Para probar que ya está registrada una persona, escriba el CURP GOMA800101HPLRRN09.";document.querySelector("main").prepend(d)}
 const demoPost=async b=>{await new Promise(r=>setTimeout(r,400));
  if(b.a==="login")return{ok:true,nombre:"María López (demostración)",mun:"Municipio de ejemplo",rol:"admin",cat:{aviso:["(Texto de ejemplo) Aquí aparecerá el aviso de privacidad del ayuntamiento, que el administrador escribe en la hoja Catalogos."],evento:[{id:"E1",n:"Despensa bimestral octubre",per:"Bimestral",lugar:"Explanada del ayuntamiento",ldir:"Portal Hidalgo 1, Centro",llat:19.0414,llng:-98.2063,loc:"Centro",programa:"Alimentación",tipo:"Despensa",eje:"Bienestar",area:"DIF municipal",canal:"Entrega en evento",monto:350,fecha:""},{id:"E2",n:"Beca escolar 2026",programa:"Becas",tipo:"Beca",eje:"Educación",area:"Desarrollo Social",canal:"Ventanilla",monto:"",fecha:""}],localidad:["Centro","San Miguel","La Cañada"],grupo:["Adulto mayor","Persona con discapacidad","Madre soltera"]}};
  if(b.a==="buscar")return b.curp==="GOMA800101HPLRRN09"?{ok:true,existe:true,nombre:"Ana Gómez Martínez"}:{ok:true,existe:false};
@@ -149,7 +179,9 @@ const demoPost=async b=>{await new Promise(r=>setTimeout(r,400));
  if(b.a==="baja")return b.id==="c1"?{ok:false,error:"propia"}:{ok:true};
  if(b.a==="importar")return{ok:true,hechas:(b.filas||[]).length-(b.filas&&/nombre/i.test(b.filas[0].join(" "))?1:0),nuevas:0,apoyos:0,falta:false,programa:false,usadas:["(demostración)"],sinUsar:[]};
  return{ok:true}};
-const post=async b=>DEMO?demoPost(b):(await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({m:(S&&S.m)||M},b))})).json();
+/* Con señal débil una petición puede quedarse colgada: se corta a los 60 s y se reintenta después (nada se pierde). */
+const post=async b=>{if(DEMO)return demoPost(b);const ac=window.AbortController?new AbortController():null,t=ac&&setTimeout(()=>ac.abort(),60000);
+ try{return await(await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({m:(S&&S.m)||M,dv:DV},b)),signal:ac?ac.signal:undefined})).json()}finally{if(t)clearTimeout(t)}};
 const opts=(a,v="")=>`<option value="">${v}</option>`+(a||[]).map(x=>`<option>${esc(x)}</option>`).join("");
 const comp=(f,mx=1000,q=.65,g)=>new Promise(ok=>{if(!f)return ok("");const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");if(g)x.filter="grayscale(1) contrast(1.4)";x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",q))};im.onerror=()=>ok("");im.src=u});
 /* ---- Lectura de INE en el teléfono (Tesseract.js; la imagen no sale del dispositivo) ---- */
@@ -177,7 +209,10 @@ async function leerIne(){const f=$("fi").files[0],s=$("os");if(!f)return;s.textC
 const hoy=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 
 /* ---- Sexo y fecha de nacimiento sugeridos desde el CURP (solo si están vacíos; el capturista los revisa) ---- */
-function derivar(){const c=$("curp").value.trim().toUpperCase();if(!CURP.test(c))return;let u=[];
+function derivar(){const c=$("curp").value.trim().toUpperCase();
+ $("cs").textContent=!c?"":c.length<18?"":!CURP.test(c)?"El CURP no tiene el formato correcto: revise letra por letra.":dvCurp(c)!==c[17]?"Revise el CURP: el último carácter no cuadra con los demás. Compárelo con la credencial.":"";
+ $("cs").className="st"+($("cs").textContent?" p":"");
+ if(!CURP.test(c))return;let u=[];
  if(!$("sx").value){$("sx").value=c[10]=="H"?"Hombre":"Mujer";u.push("sexo")}
  if(!$("nac").value){const f=(/\d/.test(c[16])?"19":"20")+c.slice(4,6)+"-"+c.slice(6,8)+"-"+c.slice(8,10),d=new Date(f+"T00:00:00Z");
  if(!isNaN(d.getTime())&&d.toISOString().slice(0,10)===f&&f<=hoy()){$("nac").value=f;u.push("fecha de nacimiento")}}
@@ -185,6 +220,7 @@ function derivar(){const c=$("curp").value.trim().toUpperCase();if(!CURP.test(c)
 
 /* ---- ¿Ya está registrada? Solo con señal; el servidor devuelve únicamente el nombre ---- */
 async function buscar(){const c=$("curp").value.trim().toUpperCase();
+ if(S&&CURP.test(c)&&!navigator.onLine&&!$("cs").textContent){$("cs").textContent="Sin señal no se puede revisar si ya está registrada. Capture normal: con el mismo CURP el servidor no la duplica.";$("cs").className="st"}
  if(!S||!CURP.test(c)||!navigator.onLine){quitaEx();return}
  try{const x=await post({a:"buscar",clave:S.clave,curp:c});
  if($("curp").value.trim().toUpperCase()!==c)return;
@@ -192,7 +228,7 @@ async function buscar(){const c=$("curp").value.trim().toUpperCase();
  catch(e){quitaEx()}}
 function ponEx(n){EX=n;$("exn").textContent=n;$("ex").hidden=false;$("dp").hidden=true;$("ap").checked=true;$("apb").hidden=false;$("ex").scrollIntoView({behavior:"smooth",block:"center"})}
 function quitaEx(){EX=null;$("ex").hidden=true;$("dp").hidden=false}
-function noEs(){quitaEx();$("curp").value="";$("curp").focus()}
+function noEs(){quitaEx();if(!MO){$("ap").checked=false;$("apb").hidden=true}$("curp").value="";$("cs").textContent="";$("curp").focus()}
 $("curp").addEventListener("input",()=>{derivar();buscar()});
 
 /* ---- Pedir al teléfono que no borre los datos guardados ---- */
@@ -200,7 +236,7 @@ async function persistir(){try{if(navigator.storage&&navigator.storage.persist)P
 
 async function entrar(){const k=$("k").value.trim().toUpperCase();if(!k)return;
  if(!navigator.onLine){msg("Sin señal. Conéctese para entrar la primera vez.","e");return}
- try{const x=await post({a:"login",clave:k,m:M});if(!x.ok){msg(x.error==="enlace"?"Este enlace está incompleto o ya no es válido. Pida a su administrador el enlace de la app.":"Clave no válida. Verifíquela con su administrador.","e");return}
+ try{const x=await post({a:"login",clave:k,m:M});if(!x.ok){msg(x.error==="enlace"?"Este enlace está incompleto o ya no es válido. Pida a su administrador el enlace de la app.":x.error==="freno"?FRENO:"Clave no válida. Verifíquela con su administrador.","e");return}
  S={clave:k,m:M,nombre:x.nombre,mun:x.mun,rol:x.rol,cat:x.cat};await put("meta",S,"s");msg("");mostrar()}
  catch(e){msg("No se pudo conectar. Intente de nuevo con señal.","e")}}
 function mostrar(){$("login").hidden=true;$("app").hidden=false;$("adm").hidden=S.rol!=="admin";$("quien").textContent=S.nombre;$("mun").textContent=S.mun;document.title="Padrón · "+S.mun;
@@ -211,7 +247,7 @@ function mostrar(){$("login").hidden=true;$("app").hidden=false;$("adm").hidden=
  $("gr").innerHTML=[...new Set([...GRUPOS,...(S.cat.grupo||[]).map(g=>String(g).trim()).filter(g=>g&&g!==OTRO)]),OTRO].map((g,i)=>`<div class="ck"><input type="checkbox" id="g${i}" value="${esc(g)}"><label for="g${i}" style="margin:0;color:var(--ink)">${esc(g)}</label></div>`).join("");
  $("g"+($("gr").children.length-1)).onchange=e=>{$("gro").hidden=!e.target.checked;if($("gro").hidden)$("gro").value=""};
  $("nac").max=hoy();persistir().then(pinta);pinta();sync()}
-async function refrescar(){try{if(!navigator.onLine||!S)return;const x=await post({a:"login",clave:S.clave});if(x.ok){S.cat=x.cat;S.rol=x.rol;$("adm").hidden=S.rol!=="admin";const ya=(x.cat.evento||[]).map(e=>e.id);S.evl=(S.evl||[]).filter(e=>ya.indexOf(e.id)<0);await put("meta",S,"s");pintaEv()}else if(x.error==="clave")msg("Su clave ya no es válida. Pida una nueva.","e")}catch(e){}}
+async function refrescar(){try{if(!navigator.onLine||!S)return;const x=await post({a:"login",clave:S.clave});if(x.ok){S.cat=x.cat;S.rol=x.rol;$("adm").hidden=S.rol!=="admin";const ya=(x.cat.evento||[]).map(e=>e.id);S.evl=(S.evl||[]).filter(e=>ya.indexOf(e.id)<0);await put("meta",S,"s");pintaEv()}else if(x.error==="clave")msg("Su clave ya no es válida. Pida a su administrador un enlace nuevo; lo capturado sigue en el teléfono.","e")}catch(e){}}
 
 /* ---- Apoyos y eventos: los del servidor más los dados de alta en este teléfono que aún no llegan ---- */
 const sinMonto=e=>e.monto===""||e.monto==null;
@@ -257,7 +293,10 @@ async function altaEv(){const b=evLista().find(x=>x.id===$("eb0").value),r=raiz(
  ["en","ep","et","ee","ea","ec","em","ef","epe","eb0","el","eld","elc","elo","epr"].forEach(i=>$(i).value="");FIJOS.forEach(i=>$(i).readOnly=false);GE=null;$("egs").textContent="Sin ubicación del lugar (si no la toma, se ubica con la dirección)";$("epb").hidden=true;$("enb").hidden=false;$("evf").hidden=true;pintaEv();$("emd").value=ev.id;msg("Apoyo «"+n+"» guardado. Para registrar a sus beneficiarios toque «Entrar al evento».","o");$("evc").scrollIntoView({behavior:"smooth"});await pinta();sync()}
  catch(e){msg("No se pudo guardar en el teléfono. Libere espacio e intente de nuevo.","e")}
  finally{$("eb").disabled=false}}
-function geo(){$("gs").textContent="Buscando señal GPS…";navigator.geolocation.getCurrentPosition(p=>{GP={lat:p.coords.latitude,lng:p.coords.longitude};$("gs").textContent=`Ubicación tomada (precisión ±${Math.round(p.coords.accuracy)} m)`;$("sgb").hidden=true;$("mg").value=""},
+function geo(){if(!navigator.geolocation){$("gs").textContent="Este teléfono no da ubicación. Toque «No estoy en el domicilio o no hay GPS».";return}
+ $("gs").textContent="Buscando señal GPS… (puede tardar hasta 25 segundos)";navigator.geolocation.getCurrentPosition(p=>{const a=Math.round(p.coords.accuracy);
+  if(!coords(p.coords.latitude+","+p.coords.longitude)){GP=null;$("gs").textContent="La ubicación que dio el teléfono no es de México. Vuelva a intentarlo al aire libre.";return}
+  GP={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)};$("gs").innerHTML=a>50?`<span class="p">Ubicación tomada, pero poco precisa (±${a} m). Si puede, salga a un lugar abierto y vuelva a tocar el botón.</span>`:`<span class="v">Ubicación tomada (±${a} m).</span>`;$("sgb").hidden=true;$("mg").value=""},
  e=>{GP=null;$("gs").textContent="No se pudo tomar la ubicación. Active el GPS y permita el acceso, o toque «No puedo tomar la ubicación».";$("bn").hidden=false},{enableHighAccuracy:true,timeout:25000,maximumAge:0})}
 function sinGps(){if(GP){msg("Ya hay ubicación tomada. No hace falta el motivo.","w");return}$("sgb").hidden=false;$("mg").focus()}
 $("ap").onchange=()=>$("apb").hidden=!$("ap").checked;
@@ -266,42 +305,56 @@ $("eb0").onchange=baseSel;
 $("evt").onchange=()=>{const e=evSel();$("evd").textContent=e?evDesc(e):"";const m=!!e&&sinMonto(e);$("mob").hidden=!m;if(!m)$("mo").value=""};
 
 async function guardar(){const curp=$("curp").value.trim().toUpperCase(),nom=EX||$("nom").value.trim();
- if(curp&&!CURP.test(curp))return msg("El CURP no tiene un formato válido. Revise las 18 posiciones o déjelo vacío.","e");
- if(!nom)return msg("Escriba el nombre completo.","e");
+ if(busy2)return;
+ if(curp&&!CURP.test(curp))return falta("curp","El CURP no tiene un formato válido. Revise las 18 posiciones o déjelo vacío.");
+ if(!nom)return falta("nom","Escriba el nombre completo.");
+ if(!EX&&nom.split(/\s+/).length<2)return falta("nom","Escriba nombre y apellidos.");
  const nac=$("nac").value,sx=$("sx").value;
- if(!EX){if(!nac)return msg("Falta la fecha de nacimiento.","e");if(nac>hoy()||nac<"1900-01-01")return msg("La fecha de nacimiento no es válida.","e");if(!sx)return msg("Falta elegir el sexo.","e")}
+ if(!EX){if(!nac)return falta("nac","Falta la fecha de nacimiento.");if(nac>hoy()||nac<"1900-01-01")return falta("nac","La fecha de nacimiento no es válida.");if(!sx)return falta("sx","Falta elegir el sexo.")}
+ const tl=EX?"":$("tel").value.replace(/\D/g,"").replace(/^52(?=\d{10}$)/,"");if(tl&&tl.length!==10)return falta("tel","El teléfono lleva 10 números (con lada). Corríjalo o déjelo vacío.");
+ if(!EX&&$("mail").value.trim()&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("mail").value.trim()))return falta("mail","El correo no parece válido. Corríjalo o déjelo vacío.");
  const FL=!!(MO&&MO.lugar),mg=GP?"":FL?MOTIVOS[0]:$("mg").value;
- if(!GP&&!mg)return msg("Falta la ubicación del domicilio. Toque «Tomar mi ubicación actual» o, si no se puede, «No puedo tomar la ubicación» y elija el motivo.","e");
- if(mg.startsWith("Otro")&&!$("no").value.trim())return msg("Si el motivo es «Otro», explíquelo en Notas.","e");
+ if(!GP&&!mg)return falta($("sgb").hidden?"bg":"mg",$("sgb").hidden?"Falta la ubicación del domicilio. Toque «Estoy en el domicilio: tomar ubicación GPS» o, si no se puede, «No estoy en el domicilio o no hay GPS» y elija el motivo.":"Elija por qué no se toma la ubicación aquí.");
+ if(mg.startsWith("Otro")&&!$("no").value.trim())return falta("no","Si el motivo es «Otro», explíquelo en Notas.");
  let cm=null;const ct=GP||FL?"":$("co").value.trim();
  if(ct){const z=ct.replace(/[^\d.,\-\s]/g,"").split(/[,\s]+/).filter(Boolean).map(Number);
-  if(z.length!==2||!(z[0]>=14&&z[0]<=33&&z[1]>=-118.5&&z[1]<=-86))return msg("Las coordenadas no parecen de México. Escríbalas como 19.0414, -98.2063 o deje vacío.","e");cm=z}
- if(!FL&&!GP&&!cm&&!EX&&!$("dir").value.trim()&&!$("col").value.trim())return msg("Sin GPS ni coordenadas, escriba el domicilio completo para ubicarlo en el mapa.","e");
- if(!$("av").checked)return msg("Confirme que informó el aviso de privacidad.","e");
- const ap=$("ap").checked;if(EX&&!ap)return msg("Esta persona ya está registrada: registre el apoyo nuevo.","e");
- const ev=ap?evSel():null;if(ap&&!ev)return msg("Elija el apoyo que recibe la persona.","e");
- if(ev&&sinMonto(ev)&&!$("mo").value)return msg("Escriba el monto entregado.","e");
- const cp=EX?"":$("cp").value.trim();if(cp&&!/^\d{5}$/.test(cp))return msg("El código postal lleva 5 números.","e");
- const go=EX?"":$("gro").hidden?"":$("gro").value.trim();if(!EX&&!$("gro").hidden&&!go)return msg("Escriba cuál es el otro grupo.","e");
- $("bs").disabled=true;
+  if(z.length!==2||!(z[0]>=14&&z[0]<=33&&z[1]>=-118.5&&z[1]<=-86))return falta("co","Las coordenadas no parecen de México. Escríbalas como 19.0414, -98.2063 o deje vacío.");cm=z}
+ if(!FL&&!GP&&!cm&&!EX&&!$("dir").value.trim()&&!$("col").value.trim())return falta("dir","Sin GPS ni coordenadas, escriba el domicilio completo para ubicarlo en el mapa.");
+ const ap=$("ap").checked;if(EX&&!ap)return falta("ap","Esta persona ya está registrada: registre el apoyo nuevo.");
+ const ev=ap?evSel():null;if(ap&&!ev)return falta("evt","Elija el apoyo que recibe la persona.");
+ if(ev&&sinMonto(ev)&&!($("mo").value!==""&&+$("mo").value>=0))return falta("mo","Escriba el monto entregado.");
+ const cp=EX?"":$("cp").value.trim();if(cp&&!/^\d{5}$/.test(cp))return falta("cp","El código postal lleva 5 números.");
+ const go=EX?"":$("gro").hidden?"":$("gro").value.trim();if(!EX&&!$("gro").hidden&&!go)return falta("gro","Escriba cuál es el otro grupo.");
+ if(!$("av").checked)return falta("av","Confirme que informó el aviso de privacidad.");
+ busy2=true;$("bs").disabled=true;$("bs").textContent="Guardando…";
  try{const v=i=>EX?"":$(i).value.trim();
- const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),ts:Date.now(),curp,nombre:nom,nacimiento:EX?"":nac,sexo:EX?"":sx,localidad:v("loc"),tel:v("tel"),direccion:v("dir"),colonia:v("col"),cp,correo:v("mail"),lat:GP?GP.lat:"",lng:GP?GP.lng:"",latM:cm?cm[0]:"",lngM:cm?cm[1]:"",sinGps:mg,
+ const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),ts:Date.now(),curp,nombre:nom,nacimiento:EX?"":nac,sexo:EX?"":sx,localidad:v("loc"),direccion:v("dir"),colonia:v("col"),cp,correo:v("mail"),tel:tl,lat:GP?GP.lat:"",lng:GP?GP.lng:"",latM:cm?cm[0]:"",lngM:cm?cm[1]:"",sinGps:mg,
  grupos:EX?[]:[...document.querySelectorAll("#gr input:checked")].map(i=>i.value===OTRO?"Otro: "+go:i.value),grupo_otro:go,notas:$("no").value.trim(),aviso:true,fotoBen:EX?"":await comp($("fb").files[0]),fotoIne:EX?"":await comp($("fi").files[0]),fotoIneR:EX?"":await comp($("fr").files[0])};
  /* Se manda la definición completa del apoyo: si el servidor aún no lo tiene, lo crea. */
  if(ev)Object.assign(r,{evento:ev.id,ev,programa:ev.programa||ev.n,monto:sinMonto(ev)?+$("mo").value:ev.monto,fotoApoyo:await comp($("fa").files[0])});
  r.de=S.clave+"|"+(S.m||"");await put("cola",r);
  ["curp","nom","nac","sx","loc","tel","mail","dir","col","cp","no","mo","evt","fb","fi","fr","fa","co"].forEach(i=>$(i).value="");$("mob").hidden=true;$("evd").textContent="";$("dc").textContent="";$("ap").checked=false;$("apb").hidden=true;$("av").checked=false;GP=null;$("gs").textContent="Sin ubicación todavía (obligatoria)";$("sgb").hidden=true;$("mg").value="";quitaEx();
- document.querySelectorAll("#gr input").forEach(i=>i.checked=false);$("gro").value="";$("gro").hidden=true;if(MO)aplicaModo();msg("Registro guardado en este teléfono."+(MO?" Siga con la siguiente persona.":""),"o");if(MO)$("curp").focus();await pinta();sync()}
+ document.querySelectorAll("#gr input").forEach(i=>i.checked=false);$("gro").value="";$("gro").hidden=true;$("cs").textContent="";fotos();if(MO)aplicaModo();
+ msg("Registro de "+nom+" guardado"+(navigator.onLine?".":" en el teléfono; se enviará cuando haya señal.")+(MO?" Siga con la siguiente persona.":""),"o");
+ $("curp").closest(".c").scrollIntoView({behavior:"smooth"});try{$("curp").focus({preventScroll:true})}catch(e){}await pinta();sync()}
  catch(e){msg("No se pudo guardar en el teléfono. Libere espacio e intente de nuevo.","e")}
- finally{$("bs").disabled=false}}
+ finally{busy2=false;$("bs").disabled=false;$("bs").textContent="Guardar registro"}}
+/* Al elegir una foto, su etiqueta lo confirma. */
+function fotos(){document.querySelectorAll('input[type=file][capture]').forEach(i=>{const l=document.querySelector('label[for="'+i.id+'"]');if(!l)return;
+ if(!l.dataset.t)l.dataset.t=l.textContent;l.textContent=l.dataset.t+(i.files&&i.files.length?" · foto lista ✓":"")})}
+document.querySelectorAll('input[type=file][capture]').forEach(i=>i.addEventListener("change",fotos));
 
 /* Solo el error "datos" es rechazo definitivo. Cualquier otro fallo (servidor ocupado, tardado, página de error) se reintenta solo. */
 /* Administrador del ayuntamiento: enlaces personales de capturistas (se necesita señal). El enlace lleva su clave adentro: al tocarlo, entra solo. */
 async function creaClave(){const n=$("cn").value.trim(),v=$("cv");if(!n){v.textContent="Escriba el nombre.";return}if(!navigator.onLine){v.textContent="Sin señal.";return}
  try{const x=await post({a:"clave",clave:S.clave,nombre:n,rol:$("cr").checked?"admin":"capturista"});
-  if(!x.ok){v.textContent="No se pudo crear la clave.";return}
-  const enlace=location.origin+location.pathname+"?srv="+encodeURIComponent(API)+(M?"&m="+M:"")+"&k="+x.clave;
-  v.innerHTML=esc(n)+": <a href=\""+esc(enlace)+"\" style=\"word-break:break-all\">"+esc(enlace)+"</a><br><button class=\"s\" type=\"button\" style=\"width:auto;margin-top:6px\" onclick=\"(navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.previousElementSibling.href))?this.textContent='Copiado':0\">Copiar enlace</button>";
+  if(!x.ok){v.textContent="No se pudo crear el enlace.";return}
+  const enlace=location.origin+location.pathname+"?srv="+encodeURIComponent(API)+(M?"&m="+M:"")+"&k="+x.clave,
+   texto="Hola "+n.split(/\s+/)[0]+", este es tu enlace personal para capturar en el Padrón de beneficiarios"+(S.mun?" de "+S.mun:"")+":\n"+enlace+"\nÁbrelo en tu celular con señal. Es solo para ti: no lo compartas.";
+  v.innerHTML="<b>"+esc(n)+"</b><div style=\"word-break:break-all;margin:6px 0\"><a href=\""+esc(enlace)+"\">"+esc(enlace)+"</a></div>"+
+   "<a class=\"wa\" href=\"https://wa.me/?text="+encodeURIComponent(texto)+"\" target=\"_blank\" rel=\"noopener\" style=\"display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:#11815a;color:#fff;font-weight:600;text-decoration:none;margin-top:10px\">Mandar por WhatsApp</a>"+
+   "<button class=\"s\" type=\"button\" id=\"cpy\">Copiar enlace</button><div class=\"st\">Por seguridad no se vuelve a mostrar: mándelo ahora, solo a esa persona.</div>";
+  $("cpy").onclick=()=>{const ok=()=>{$("cpy").textContent="Copiado ✓"};try{navigator.clipboard.writeText(enlace).then(ok,()=>prompt("Copie el enlace:",enlace))}catch(e){prompt("Copie el enlace:",enlace)}};
   $("cn").value="";$("cr").checked=false
  }catch(e){v.textContent="No se pudo conectar."}}
 async function verClaves(){const l=$("cl");if(!navigator.onLine){l.textContent="Sin señal.";return}
@@ -347,18 +400,26 @@ async function sync(manual){if(busy||!S)return;if(!navigator.onLine){if(manual)m
  if(x.ok){await del("cola",r.id);await put("hist",{id:r.id,nombre:r.nombre,ts:r.ts})}
  else if(x.error==="clave"){msg("Su clave ya no es válida. Pida una nueva; sus registros siguen guardados.","e");break}
  else if(x.error==="enlace"){msg("El enlace de la app ya no es válido. Pida a su administrador el enlace nuevo; sus registros siguen guardados.","e");break}
- else if(x.error==="datos"){r.rech=true;await put("cola",r);msg("El servidor rechazó el registro de "+r.nombre+" por datos incompletos o no válidos. Avise a su administrador.","e")}
+ else if(x.error==="freno"){if(manual)msg(FRENO,"e");break}
+ else if(x.error==="datos"){r.rech=true;await put("cola",r);msg("El servidor no aceptó el registro de "+r.nombre+" (datos incompletos o no válidos). Está abajo, en «Mis últimos registros».","e")}
  else{if(manual)msg("El servidor está ocupado. Se reintentará solo; sus registros siguen guardados.","w");break}}
  if(manual&&!$("m").className)msg("Envío terminado.","o")}finally{busy=false;await pinta()}}
-async function pinta(){const q=await all("cola"),h=(await all("hist")).sort((a,b)=>b.ts-a.ts).slice(0,10),pe=q.filter(r=>!r.rech),n=pe.length,viejos=pe.filter(r=>Date.now()-r.ts>864e5).length;
+async function pinta(){const q=await all("cola"),hh=(await all("hist")).sort((a,b)=>b.ts-a.ts),pe=q.filter(r=>!r.rech),n=pe.length,viejos=pe.filter(r=>Date.now()-r.ts>864e5).length;
+ /* Privacidad: en el teléfono solo quedan los nombres enviados de los últimos 7 días (máximo 30). */
+ for(const [i,r] of hh.entries())if(i>=30||Date.now()-r.ts>7*864e5)await del("hist",r.id).catch(()=>{});
+ const h=hh.filter((r,i)=>i<10&&Date.now()-r.ts<=7*864e5),rj=q.length-n;
+ const ch=$("chip");ch.hidden=!S;ch.textContent=(navigator.onLine?"":"Sin señal · ")+(n?n+" por enviar":rj?rj+" sin aceptar":"Todo enviado");ch.setAttribute("aria-label",ch.textContent+". Tocar para enviar ahora");
  $("est").innerHTML=(navigator.onLine?"Con señal":"Sin señal")+" · "+(n?`<b class="p">${n} pendiente(s) de enviar</b>`:`<span class="v">Todo enviado</span>`)
  +(n?`<div class="p">Envíe sus pendientes antes de terminar el día.</div>`:"")
  +(viejos?`<div class="x">${viejos} registro(s) llevan más de un día sin enviarse. Conéctese y toque «Enviar pendientes ahora».</div>`:"")
  +(n&&PERS===false?`<div class="p">Este teléfono podría borrar datos no enviados si no se usa la app por semanas.</div>`:"");
  const f=t=>new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
- $("hl").innerHTML=[...q.sort((a,b)=>b.ts-a.ts).map(r=>`<div class="it ${r.rech?"x":"p"}">${esc(r.nombre)} · ${r.rech?"Rechazado":"Pendiente"} · ${f(r.ts)}</div>`),...h.map(r=>`<div class="it v">${esc(r.nombre)} · Enviado · ${f(r.ts)}</div>`)].join("")||'<div class="st">Aún no hay registros.</div>'}
+ $("hl").innerHTML=[...q.sort((a,b)=>b.ts-a.ts).map(r=>`<div class="it ${r.rech?"x":"p"}">${esc(r.nombre)} · ${r.rech?"No aceptado por el servidor":"Pendiente"} · ${f(r.ts)}`+
+  (r.rech?`<div class="st">Avise a su administrador. Puede reintentarlo (por ejemplo, si el apoyo aún no llegaba al servidor) o borrarlo.</div><button class="s chico" onclick="reintenta('${esc(r.id)}')">Reintentar</button><button class="s chico" onclick="borra('${esc(r.id)}')">Borrar</button>`:"")+`</div>`),...h.map(r=>`<div class="it v">${esc(r.nombre)} · Enviado · ${f(r.ts)}</div>`)].join("")||'<div class="st">Aún no hay registros.</div>'}
+async function reintenta(id){const r=await get("cola",id);if(!r)return;delete r.rech;await put("cola",r);await pinta();sync(true)}
+async function borra(id){const r=await get("cola",id);if(!r||!confirm("¿Borrar el registro de "+r.nombre+"? No se enviará y no se puede recuperar."))return;await del("cola",id);pinta()}
 async function salir(){const q=await all("cola");if(q.length&&!confirm("Hay "+q.length+" registro(s) sin enviar. Siguen guardados, pero no se enviarán hasta que vuelva a entrar con su clave. ¿Cerrar sesión?"))return;
- await del("meta","s");S=null;$("app").hidden=true;$("login").hidden=false;$("k").value=""}
+ await del("meta","s");S=null;$("app").hidden=true;$("login").hidden=false;$("k").value="";$("chip").hidden=true;$("mun").textContent="Padrón de beneficiarios";$("quien").textContent="Captura de beneficiarios";window.scrollTo(0,0)}
 window.addEventListener("online",()=>{pinta();sync()});window.addEventListener("offline",pinta);setInterval(()=>{if(S)sync()},60000);
 (async()=>{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
  S=await get("meta","s");
@@ -374,10 +435,10 @@ window.addEventListener("online",()=>{pinta();sync()});window.addEventListener("
     const q=new URLSearchParams(location.search);q.delete("k");history.replaceState(null,"",location.pathname+"?"+q);
     msg("");mostrar();return
    }
-   msg(x.error==="enlace"?"Este enlace está incompleto o ya no es válido. Pida a su administrador el enlace de la app.":"Este enlace ya no es válido. Pida a su administrador que le mande uno nuevo.","e")
+   msg(x.error==="enlace"?"Este enlace está incompleto o ya no es válido. Pida a su administrador el enlace de la app.":x.error==="freno"?FRENO:"Este enlace ya no es válido. Pida a su administrador que le mande uno nuevo.","e")
   }catch(e){msg("No se pudo conectar. Intente de nuevo con señal.","e")}
  }
  $("login").hidden=false;
  /* Nombre del ayuntamiento en la pantalla de entrada */
- if(!DEMO&&navigator.onLine)fetch(API+(M?"?m="+M:"")).then(r=>r.json()).then(x=>{if(x&&x.mun){$("tl").textContent="Padrón de beneficiarios · "+x.mun;document.title="Padrón · "+x.mun}}).catch(()=>{})})();
+ if(!DEMO&&navigator.onLine)fetch(API+(M?"?m="+M:"")).then(r=>r.json()).then(x=>{if(x&&x.mun){$("tl").textContent="Padrón de beneficiarios";$("mun").textContent=x.mun;document.title="Padrón · "+x.mun}}).catch(()=>{})})();
 </script></body></html>
