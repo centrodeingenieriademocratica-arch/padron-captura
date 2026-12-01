@@ -33,6 +33,11 @@ const MOTIVOS=["Captura fuera del domicilio (oficina, evento)","GPS sin señal o
 const SEXOS=["Mujer","Hombre"];
 const CURP=/^[A-Z]{4}\d{6}[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d$/;
 const yr_=x=>x instanceof Date?String(x.getFullYear()):String(x).slice(0,4);
+/* Un texto que empieza con = + - @ la hoja lo toma como fórmula (se pierde o se vuelve un riesgo): se guarda como texto.
+   Todo texto que llega del teléfono lleva tope de largo. */
+const cel_=v=>typeof v==="string"&&/^[=+\-@]/.test(v)?"'"+v:v;
+const fila_=a=>a.map(cel_);
+const t_=(x,n)=>String(x==null?"":x).trim().slice(0,n||200);
 /* Un solo servidor para todos los ayuntamientos. Cada uno tiene su propia hoja en Drive (SS), elegida por el código m
    del enlace de la app; sus propiedades (SAL, CARPETA, MUN…) llevan el id de su hoja como prefijo. Sin SS = la hoja central. */
 let SS=null;
@@ -48,8 +53,13 @@ function onOpen(){SpreadsheetApp.getUi().createMenu("Padrón")
  .addItem("4. Actualizar Avance de todos","avanceTodos").addItem("5. Ubicar direcciones en el mapa (todos)","ubicarTodos").addToUi()}
 
 /* Clave de 10 caracteres; en la hoja solo queda su huella (hash). rol: admin (da claves e importa Excel) o capturista. */
-function clave_(nom,mun,rol){const al="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let k="";for(let i=0;i<10;i++)k+=al[Math.floor(Math.random()*al.length)];
- sh_("Claves").appendRow([Utilities.getUuid().slice(0,8),nom,mun,hash_(k),"SI",rol==="admin"?"admin":"capturista"]);return k}
+function clave_(nom,mun,rol){const k=azar_(10);
+ sh_("Claves").appendRow(fila_([Utilities.getUuid().slice(0,8),t_(nom,80),mun,hash_(k),"SI",rol==="admin"?"admin":"capturista"]));return k}
+/* Caracteres al azar de una fuente segura (getUuid usa el generador seguro de Google), sin sesgo y sin letras confusas (0/O, 1/I/L). */
+function azar_(n){const al="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let k="";
+ while(k.length<n){const b=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Utilities.getUuid()+Utilities.getUuid());
+  for(let i=0;i<b.length&&k.length<n;i++){const v=b[i]&255;if(v<248)k+=al[v%31]}}
+ return k}
 
 /* ---- Avance: resumen para el informe (por municipio, por capturista y por día). Se recalcula cada vez que se corre. ---- */
 function avance(){const A=AC_(),rows=n=>{const s=sh_(n);return s&&s.getLastRow()>1?s.getRange(2,1,s.getLastRow()-1,s.getLastColumn()).getValues():[]};
@@ -141,8 +151,8 @@ function imp_(im,mun,prL,arL){const A=AC_();
     nA.push(["H-"+Utilities.getUuid().slice(0,8),clave,mun,pr,g("eje"),g("area")||arL,gr("monto"),fe,geo?la:"",geo?lo:"","","",hoja+" fila "+(i+1),dup?"Duplicado probable: mismo programa y fecha":"","",g("tipo"),g("canal")]);
     nota.push(dup?"apoyo repetido (Revisar)":"apoyo agregado")}
    res.push([clave,nota.join("; ")]);hechas++}
-  if(nP.length)pd.getRange(pd.getLastRow()+1,1,nP.length,nP[0].length).setValues(nP);
-  if(nA.length)ap.getRange(ap.getLastRow()+1,1,nA.length,nA[0].length).setValues(nA);
+  if(nP.length)pd.getRange(pd.getLastRow()+1,1,nP.length,nP[0].length).setValues(nP.map(fila_));
+  if(nA.length)ap.getRange(ap.getLastRow()+1,1,nA.length,nA[0].length).setValues(nA.map(fila_));
   if(res.length){im.getRange(2,kc+1,res.length,1).setValues(res.map(x=>[x[0]]));im.getRange(2,rc+1,res.length,1).setValues(res.map(x=>[x[1]]))}
   return{hechas,nuevas:nP.length,apoyos:nA.length,falta:i<v.length,hoja,
    usadas:CAMPOS_.filter(([c])=>col[c].length).map(([c])=>col[c].map(j=>hd[j]).join("+")+" → "+c),
@@ -261,19 +271,22 @@ function doGet(e){const ok=ayto_(e&&e.parameter&&e.parameter.m);return json_({ok
 
 function doPost(e){
  try{const d=JSON.parse(e.postData.contents);if(!ayto_(d.m))return json_({ok:false,error:"enlace"});
+  /* Freno: 5 claves equivocadas desde un teléfono lo pausan 15 minutos (solo a ese teléfono); 200 en el ayuntamiento, a todos. */
+  const C=CacheService.getScriptCache(),dv=String(d.dv||"").replace(/[^A-Za-z0-9]/g,"").slice(0,24),kg="F:"+d.m,kd=kg+":"+dv,n_=k=>Number(C.get(k)||0);
+  if((dv&&n_(kd)>=5)||n_(kg)>=200)return json_({ok:false,error:"freno"});
   const q=quien_(d.clave);
-  if(!q)return json_({ok:false,error:"clave"});
+  if(!q){if(dv)C.put(kd,String(n_(kd)+1),900);C.put(kg,String(n_(kg)+1),900);return json_({ok:false,error:"clave"})}
   if(d.a==="login")return json_({ok:true,nombre:q.nombre,mun:q.mun,rol:q.rol,cat:catalogo_(q.mun)});
   if(d.a==="buscar")return json_(buscar_(q,d.curp));
   if(d.a==="guardar")return json_(guardar_(q,d.reg||{}));
   if(q.rol!=="admin"&&["importar","clave","claves","baja"].indexOf(d.a)>=0)return json_({ok:false,error:"permiso"});
   if(d.a==="importar")return json_(impWeb_(q,d));
-  if(d.a==="clave"){const n=String(d.nombre||"").trim().slice(0,80);if(!n)return json_({ok:false,error:"datos"});return json_({ok:true,clave:clave_(n,MUN_(),d.rol==="admin"?"admin":"capturista")})}
+  if(d.a==="clave"){const n=t_(d.nombre,80);if(!n)return json_({ok:false,error:"datos"});return json_({ok:true,clave:clave_(n,MUN_(),d.rol==="admin"?"admin":"capturista")})}
   if(d.a==="claves"){const v=sh_("Claves").getDataRange().getValues().slice(1);return json_({ok:true,claves:v.map(r=>({id:r[0],n:r[1],activa:String(r[4]).toUpperCase()==="SI",rol:r[5]==="admin"?"admin":"capturista"}))})}
   if(d.a==="baja"){if(d.id===q.id)return json_({ok:false,error:"propia"});const s=sh_("Claves"),v=s.getDataRange().getValues();
    for(let i=1;i<v.length;i++)if(v[i][0]===d.id){s.getRange(i+1,5).setValue("NO");return json_({ok:true})}return json_({ok:false,error:"datos"})}
   return json_({ok:false,error:"accion"})}
- catch(err){return json_({ok:false,error:"servidor"})}}
+ catch(err){console.error("doPost: "+(err&&err.stack||err));return json_({ok:false,error:"servidor"})}}
 
 /* Solo devuelve el NOMBRE de quien ya está en el padrón con ese CURP y en el municipio del capturista. */
 function buscar_(q,curp){curp=String(curp||"").toUpperCase().trim();
@@ -296,12 +309,15 @@ function crearEv_(q,v){v=v||{};const t=x=>String(x==null?"":x).trim().slice(0,20
    /* Lugar de entrega sin coordenadas pero con dirección: se ubica una sola vez aquí. */
    if(!enMx_(la,lo)){la="";lo="";if(t(v.ldir))try{const x=Maps.newGeocoder().setRegion("mx").setLanguage("es").geocode([t(v.ldir),t(v.loc),MUN_()||q.mun,P_().getProperty("ESTADO")||"Puebla","México"].filter(String).join(", "));
     if(x.status==="OK"&&x.results.length&&enMx_(x.results[0].geometry.location.lat,x.results[0].geometry.location.lng)){la=x.results[0].geometry.location.lat;lo=x.results[0].geometry.location.lng}}catch(e){}}
-   s.appendRow([id,q.mun,n,t(v.programa),t(v.tipo),t(v.eje),t(v.area),t(v.canal),mo,fe,"SI",q.id,new Date(),t(v.base),t(v.periodo),t(v.lugar),t(v.ldir),la,lo,t(v.loc),t(v.per)])}return true}
+   s.appendRow(fila_([id,q.mun,n,t(v.programa),t(v.tipo),t(v.eje),t(v.area),t(v.canal),mo,fe,"SI",q.id,new Date(),t(v.base),t(v.periodo),t(v.lugar),t(v.ldir),la,lo,t(v.loc),t(v.per)]))}return true}
  finally{L.releaseLock()}}
 const eventos_=mun=>{const s=sh_("Eventos");return s&&s.getLastRow()>1?s.getRange(2,1,s.getLastRow()-1,21).getValues().filter(e=>e[0]!==""&&(e[1]==="*"||e[1]===mun)):[]};
 
-function foto_(b64,nombre){if(!b64)return"";const m=String(b64).split(",")[1]||b64;
- return DriveApp.getFolderById(P_().getProperty("CARPETA")).createFile(Utilities.newBlob(Utilities.base64Decode(m),"image/jpeg",nombre+".jpg")).getId()}
+/* Foto comprimida en la carpeta privada del ayuntamiento. Una foto dañada o enorme se omite (no traba el registro);
+   si falla Drive, el error sube y el teléfono reintenta. */
+function foto_(b64,nombre){if(!b64)return"";const m=String(b64).split(",").pop();if(m.length>6e6)return"";
+ let bytes;try{bytes=Utilities.base64Decode(m)}catch(e){return""}
+ return DriveApp.getFolderById(P_().getProperty("CARPETA")).createFile(Utilities.newBlob(bytes,"image/jpeg",nombre+".jpg")).getId()}
 
 function existe_(id){const s=sh_("Capturas");return s.getLastRow()>1&&!!s.getRange(2,1,s.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).findNext()}
 function enPadron_(clave){const s=sh_("Padron");return s.getLastRow()>1&&!!s.getRange(2,1,s.getLastRow()-1,1).createTextFinder(clave).matchEntireCell(true).findNext()}
@@ -316,8 +332,11 @@ function nacOk_(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
 function guardar_(q,r){
  if(r.tipoReg==="evento"){try{return crearEv_(q,r.ev)?{ok:true}:{ok:false,error:"datos"}}catch(e){return{ok:false,error:"ocupado"}}}
  const curp=String(r.curp||"").toUpperCase().trim();
- const conGps=!!(r.lat&&r.lng),motivo=conGps?"":String(r.sinGps||"").trim();
- if(!r.id||!r.nombre||!r.aviso||(curp&&!CURP.test(curp)))return{ok:false,error:"datos"};
+ /* Tope de largo a todo lo escrito en el teléfono. */
+ [["nombre",150],["localidad",120],["tel",20],["direccion",200],["colonia",120],["cp",5],["correo",120],["notas",500],["grupo_otro",80]].forEach(([k,n])=>r[k]=t_(r[k],n));
+ r.grupos=(Array.isArray(r.grupos)?r.grupos:[]).slice(0,60).map(g=>t_(g,90));
+ const conGps=isFinite(r.lat)&&isFinite(r.lng)&&r.lat!==""&&r.lng!==""&&r.lat!=null&&r.lng!=null,motivo=conGps?"":String(r.sinGps||"").trim();
+ if(!/^[a-z0-9]{6,40}$/i.test(String(r.id||""))||!r.nombre||!r.aviso||(curp&&!CURP.test(curp)))return{ok:false,error:"datos"};
  if(!conGps&&MOTIVOS.indexOf(motivo)<0)return{ok:false,error:"datos"};
  const nac=String(r.nacimiento||"").trim(),sexo=String(r.sexo||"").trim();
  /* Si el CURP ya está en el padrón no se piden otra vez nacimiento ni sexo. */
@@ -326,6 +345,8 @@ function guardar_(q,r){
   /* Apoyo dado de alta en el teléfono que aún no llega: se crea con la definición que trae el registro. */
   if(!ev&&r.ev&&String(r.ev.id)===String(r.evento)){try{if(crearEv_(q,r.ev))ev=b()}catch(e){return{ok:false,error:"ocupado"}}}
   if(!ev)return{ok:false,error:"datos"}}
+ /* Monto escrito en el teléfono (solo cuando el apoyo no lo trae fijo): número mayor o igual a cero. */
+ if(r.programa||ev){const mo=r.monto===""||r.monto==null?"":Number(r.monto);if(mo!==""&&!(mo>=0))return{ok:false,error:"datos"};r.monto=mo}
  if(existe_(r.id))return{ok:true,dup:true};
  const ben=foto_(r.fotoBen,r.id+"_ben"),apo=foto_(r.fotoApoyo,r.id+"_apoyo"),ine=foto_(r.fotoIne,r.id+"_ine"),iner=foto_(r.fotoIneR,r.id+"_ine_reverso");
  const L=LockService.getScriptLock();try{L.waitLock(25000)}catch(e){return{ok:false,error:"ocupado"}}
@@ -346,10 +367,10 @@ function guardar_(q,r){
  let clave,folio="",estado=curp?"Completa":"Incompleta";
  if(curp){
   clave=curp;
-  if(claves.indexOf(curp)<0)pd.appendRow([curp,curp,"",nombre,mun,...base,"Completo",nac,sexo,...ext,ori,""]);
+  if(claves.indexOf(curp)<0)pd.appendRow(fila_([curp,curp,"",nombre,mun,...base,"Completo",nac,sexo,...ext,ori,""]));
  }else{
   folio="SC-"+String(r.id).slice(0,8).toUpperCase();clave=folio;
-  if(claves.indexOf(folio)<0)pd.appendRow([folio,null,folio,nombre,mun,...base,"Incompleto",nac,sexo,...ext,ori,""]);
+  if(claves.indexOf(folio)<0)pd.appendRow(fila_([folio,null,folio,nombre,mun,...base,"Incompleto",nac,sexo,...ext,ori,""]));
  }
  if(r.programa){const ap=sh_("Apoyos"),av=ap.getLastRow()>1?ap.getRange(2,2,ap.getLastRow()-1,14).getValues():[];
   /* Repetido = misma persona, mismo programa y año. NO cuenta como repetido otra entrega o periodo del mismo apoyo
@@ -359,9 +380,9 @@ function guardar_(q,r){
   if(av.some(a=>a[0]+"|"+String(a[2]).toLowerCase()+"|"+yr_(a[6])===k&&(!ide||String(a[13])===ide||F(String(a[13]))!==F(ide)))){aviso="Duplicado probable: mismo programa y año";estado="Revisar"}
   /* El apoyo se ubica donde se entregó: el lugar del evento si tiene, si no el domicilio. */
   const eLa=ev&&ev[17]!==""&&ev[17]!=null?ev[17]:lat,eLo=ev&&ev[18]!==""&&ev[18]!=null?ev[18]:lng;
-  ap.appendRow([r.id,clave,mun,r.programa,r.eje||"",r.area||"",r.monto||"",r.fecha||"",eLa,eLo,ben,apo,r.id,aviso,r.evento||"",r.tipo||"",r.canal||""])
+  ap.appendRow(fila_([r.id,clave,mun,r.programa,r.eje||"",r.area||"",r.monto||"",r.fecha||"",eLa,eLo,ben,apo,r.id,aviso,r.evento||"",r.tipo||"",r.canal||""]))
  }
- sc.appendRow([r.id,ts,q.id,mun,estado,curp,folio,nombre,r.localidad||"",r.tel||"",r.direccion||"",lat,lng,grupos,
-  r.programa||"",r.eje||"",r.area||"",r.monto||"",r.fecha||"",ben,apo,ine,r.notas||"",motivo,nac,sexo,r.evento||"",r.tipo||"",r.canal||"",...ext,iner,ori,String(r.grupo_otro||"").trim().slice(0,80)]);
+ sc.appendRow(fila_([r.id,ts,q.id,mun,estado,curp,folio,nombre,r.localidad||"",r.tel||"",r.direccion||"",lat,lng,grupos,
+  r.programa||"",r.eje||"",r.area||"",r.monto||"",r.fecha||"",ben,apo,ine,r.notas||"",motivo,nac,sexo,r.evento||"",r.tipo||"",r.canal||"",...ext,iner,ori,r.grupo_otro]));
  return{ok:true}}
  finally{L.releaseLock()}}
