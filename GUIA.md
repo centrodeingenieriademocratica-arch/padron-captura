@@ -23,9 +23,10 @@ Todo es gratis y queda en tu cuenta de Google. NO está probado con datos reales
 4. **Registrar a una persona**: foto de la INE (frente y reverso) si la trae; revise lo que se llenó solo. CURP (si no lo tiene, déjelo vacío). Nombre, nacimiento, sexo, domicilio, colonia, CP, localidad, teléfono, grupos, foto.
 5. **Ubicación**: si está en el domicilio, al aire libre, toque *Estoy en el domicilio: tomar ubicación GPS*. Si captura en la oficina, en un evento o no hay GPS, toque *No estoy en el domicilio o no hay GPS*, elija el motivo y escriba completa la dirección (calle, número, colonia, CP, localidad). Si conoce las coordenadas (por ejemplo, de Google Maps), escríbalas. **Nunca tome el GPS si no está en el domicilio.**
 6. **Apoyo**: marque *Registrar un apoyo entregado*, elija el apoyo de la lista, escriba el monto solo si lo pide, foto del apoyo.
-7. Lea o explique el aviso de privacidad, marque la casilla y toque **Guardar registro**.
+7. Lea o explique el aviso de privacidad, marque la casilla y toque **Guardar registro**. Si falta algo, la app lo dice abajo y marca en rojo el campo que hay que llenar. Lo obligatorio dice *obligatorio* junto al nombre del campo.
 8. Si aparece *Ya registrado: NOMBRE*, no capture otra vez sus datos: solo el apoyo nuevo.
-9. **Al final del día, con señal**: toque *Enviar pendientes ahora* hasta que diga *Todo enviado*. No cierre sesión con pendientes.
+9. **Al final del día, con señal**: arriba a la derecha la app dice cuántos registros faltan por enviar (por ejemplo *Sin señal · 3 por enviar*). Tóquelo, o toque *Enviar pendientes ahora*, hasta que diga *Todo enviado*. No cierre sesión con pendientes.
+9b. Si un registro sale como *No aceptado por el servidor* en *Mis últimos registros*, avise a su administrador. Puede tocar *Reintentar* (por ejemplo, si el apoyo aún no llegaba al servidor) o *Borrar*.
 10. Un dato mal capturado no lo puede corregir usted: avise a su administrador con el nombre y qué está mal.
 
 ## Puesta en marcha (una sola vez en total)
@@ -62,12 +63,14 @@ Todo es gratis y queda en tu cuenta de Google. NO está probado con datos reales
 - Las fotos están en tu Drive y no son públicas.
 - **Tu hoja y tu carpeta son tan seguras como tu cuenta de Google:** activa la verificación en dos pasos y no compartas la hoja con capturistas.
 - Los datos quedan en servidores de Google. Antes de usar datos reales define responsable y aviso de privacidad.
-- Cualquiera con la URL puede intentar claves; por eso son de 10 caracteres aleatorios. Si sospechas filtración, pon `NO` a la clave.
-- Quien tenga el teléfono desbloqueado puede ver los registros pendientes y los últimos enviados (solo nombre). Recomienda bloqueo de pantalla.
+- Cualquiera con la URL puede intentar claves; por eso son de 10 caracteres al azar (de una fuente segura). Además hay **freno**: 5 claves equivocadas desde un mismo teléfono lo pausan 15 minutos (solo a ese teléfono), y 200 equivocadas en un ayuntamiento pausan 15 minutos a todos. Si sospechas filtración, pon `NO` a la clave.
+- Un texto que empiece con `=`, `+`, `-` o `@` se guarda como texto, nunca como fórmula de la hoja. Cada campo tiene un largo máximo.
+- Quien tenga el teléfono desbloqueado puede ver los registros pendientes y los enviados de los últimos 7 días (solo nombre; después se borran del teléfono). Recomienda bloqueo de pantalla.
 
 ## Límites conocidos
 - Google limita a 30 ejecuciones simultáneas por cuenta; con 20 o 30 capturistas suele bastar. Los límites pueden cambiar. Las fotos se suben fuera del candado de escritura para reducir esperas.
-- Si el servidor está ocupado, el registro sigue en el teléfono y se reintenta cada minuto. Un registro reintentado puede dejar fotos repetidas en la carpeta de fotos.
+- Si el servidor está ocupado o la señal es tan débil que no responde en 60 segundos, el registro sigue en el teléfono y se reintenta cada minuto. Un registro reintentado puede dejar fotos repetidas en la carpeta de fotos. Una foto dañada se omite y el registro se guarda sin ella.
+- Con señal débil la app abre la copia guardada en el teléfono si la red no responde en 4 segundos.
 - Cada registro con fotos pesa unos cientos de KB. Con señal débil puede tardar.
 - Un iPhone puede borrar datos de sitios que no se usan por varias semanas. La app pide al teléfono conservar los datos, pero no está probado que lo conceda: enviar los pendientes cada día.
 - Fotos y datos pendientes en el teléfono no están cifrados.
@@ -86,7 +89,7 @@ Al fotografiar el frente de la credencial, el teléfono lee el texto con Tessera
 - La lógica de lectura solo se probó con texto ficticio. Prueba con 10 credenciales propias o de voluntarios y revisa cuántos campos salen bien.
 
 ## Prueba antes de usarlo
-1. Crea una clave de prueba y entra desde un celular.
+1. Crea un enlace de prueba y entra desde un celular. Escribe 5 veces una clave equivocada en otro teléfono: debe decir que espere 15 minutos.
 2. Activa modo avión, guarda un registro **con CURP**, ubicación, fotos y aviso marcado; revisa que fecha de nacimiento y sexo se sugirieron bien. Debe quedar *Pendiente*.
 3. Quita el modo avión; debe pasar a *Enviado* y verse en la hoja Capturas con estado *Completa* y con `nacimiento` y `sexo` llenos.
 4. Intenta guardar una persona nueva sin fecha de nacimiento o sin sexo: debe negarse.
