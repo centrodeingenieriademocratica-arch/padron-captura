@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.8';
+const VERSION = 'F1.9'; /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -144,6 +144,8 @@ function limpiaToken_(t) { const p = String(t || '').trim().split(/[-\/]/); retu
 function usuario_(token) {
   token = limpiaToken_(token);
   if (!token) return null;
+  const tmp = accesoTemporal_(token); /* entrada o «ver como» abiertos desde la app de mando */
+  if (tmp) return tmp;
   const f = uno_('Usuarios', 'token_hash', huella_(token));
   if (!f || String(f.o.activo).toUpperCase() !== 'SI') return null;
   return { id: f.o.id, nombre: f.o.nombre, rol: f.o.rol, areas: lista_(f.o.areas), soloLectura: String(f.o.solo_lectura).toUpperCase() === 'SI' };
@@ -202,6 +204,12 @@ function instalar_(municipio, urlApp) {
   if (hoja_('Catalogos').getLastRow() < 2)
     Object.keys(CATALOGOS_BASE).forEach(t => CATALOGOS_BASE[t].forEach(v => agrega_('Catalogos', { tipo: t, valor: v, activo: 'SI' })));
   sal_();
+  /* Estándar: la primera clave de mando se pone en máximo 30 minutos desde la app de mando; se cierra con el primer uso. */
+  if (!PropertiesService.getScriptProperties().getProperty('HUELLA_MANDO')) {
+    PropertiesService.getScriptProperties().setProperty('VENTANA_MANDO', String(Date.now() + VENTANA_INSTALAR_MIN_ * 60000));
+    bitacora_(MANDO_, 'ventana_clave_mando', 'Config', '', '', '', VENTANA_INSTALAR_MIN_ + ' minutos');
+  }
+  try { registro_(true); } catch (err) {}
   return creaUsuario_(null, 'Administrador', 'admin', []);
 }
 
@@ -218,6 +226,7 @@ function recuerdaUrl_() {
     if (/\/exec$/.test(u) && config_('URL_EXEC') !== u) ponConfig_('URL_EXEC', u);
     c.put('url_ok', '1', 21600);
     anotaEnRegistro_(u);
+    try { registro_(false); } catch (err) {}
   } catch (err) {}
 }
 /* Se anota en el registro del Centro para aparecer solo en la app de administrador. Sin claves. */
@@ -253,7 +262,11 @@ function api(d) {
   }
 }
 function doPost(e) {
-  try { return json_(api(JSON.parse(e.postData.contents))); } catch (err) { return json_({ ok: false, error: 'servidor' }); }
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d && !d.token && (d.clave !== undefined || d.a === 'fijarClave')) return json_(mando_(d)); /* app de mando del CID */
+    return json_(api(d));
+  } catch (err) { return json_({ ok: false, error: 'servidor' }); }
 }
 
 /* ---------- La página de la app ----------
@@ -735,4 +748,222 @@ function actualizar_() {
   const c = CacheService.getScriptCache();
   c.remove('app_html'); c.remove('nucleo');
   return { ok: true, version: VERSION };
+}
+
+/* =====================================================================
+   APP DE MANDO DEL CID («Padrón · Mando», orden 36e del Arquitecto)
+   Usa la Pieza común 1.2 de Timón: clave de mando por municipio guardada solo como huella, ventana para ponerla,
+   freno por aparato, bitácora de entradas, registro chico en el Drive del municipio y «ver como» solo para mirar.
+   La clave la escribe Javier en la app de mando (cifrada con su PIN en su aparato); aquí solo llega para compararla.
+   ===================================================================== */
+const MANDO_ = { id: 'MANDO', nombre: 'Padrón · Mando' };
+const REGISTRO_ARCHIVO_ = 'Padrón · registro.json';
+const FRENO_MAX_ = 5, FRENO_SEG_ = 900, ALERTA_ = 'alerta_seguridad';
+const VENTANA_MIN_ = 15, VENTANA_INSTALAR_MIN_ = 30, PASE_SEG_ = 7200;
+const props_ = () => PropertiesService.getScriptProperties();
+const digest_ = t => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t), Utilities.Charset.UTF_8));
+function igual_(a, b) { a = String(a || ''); b = String(b || ''); if (!a || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+function limite_(k, max) { const c = CacheService.getScriptCache(), kk = k + '_' + Math.floor(Date.now() / 36e5), n = Number(c.get(kk) || 0) + 1; c.put(kk, String(n), 3700); return n <= max; }
+
+/* Huella corta de un aparato: lo identifica en la bitácora sin guardar su id. */
+const huellaCorta_ = d => /^[a-z0-9]{10,40}$/.test(String(d || '')) ? digest_('aparato|' + d).replace(/[^A-Za-z0-9]/g, '').slice(0, 8) : 'sin-id';
+/* Freno: 5 claves equivocadas desde UN aparato lo pausan 15 minutos (solo a ese aparato) y queda una alerta en la bitácora. */
+/* Freno general (Pieza común 1.3): el id del aparato lo manda quien llama; si alguien lo cambia en cada intento, igual
+   lo para este contador de todos los aparatos: 20 fallos en 15 minutos pausan la clave de mando 15 minutos y dejan alerta. */
+const FRENO_GENERAL_ = 20;
+function frenado_(d) {
+  const c = CacheService.getScriptCache();
+  if (c.get('freno_general')) return { ok: false, pausa: true, error: 'La clave de mando de este municipio está en pausa 15 minutos por muchos intentos equivocados.' };
+  return c.get('freno_' + huellaCorta_(d)) ? { ok: false, pausa: true, error: 'Este aparato quedó en pausa 15 minutos por intentos equivocados.' } : null;
+}
+function fallo_(d, que) {
+  const c = CacheService.getScriptCache(), hc = huellaCorta_(d), k = 'fallos_' + hc, n = Number(c.get(k) || 0) + 1;
+  const g = Number(c.get('fallos_general') || 0) + 1;
+  c.put('fallos_general', String(g), FRENO_SEG_);
+  if (g >= FRENO_GENERAL_) {
+    c.put('freno_general', '1', FRENO_SEG_); c.remove('fallos_general');
+    bitacora_({ id: 'ALERTA' }, ALERTA_, 'Mando', '', '', '', 'Clave de mando en pausa 15 minutos', FRENO_GENERAL_ + ' intentos equivocados desde varios aparatos');
+  }
+  c.put(k, String(n), FRENO_SEG_);
+  if (n >= FRENO_MAX_) {
+    c.put('freno_' + hc, '1', FRENO_SEG_); c.remove(k);
+    bitacora_({ id: 'ALERTA' }, ALERTA_, 'Mando', '', '', '', 'Aparato ' + hc + ' en pausa 15 minutos', FRENO_MAX_ + ' intentos con ' + que);
+  }
+}
+/* Cada entrada a la app de mando queda en la bitácora (una vez cada 10 minutos por aparato). */
+function entradaMando_(d) {
+  const c = CacheService.getScriptCache(), hc = huellaCorta_(d);
+  if (c.get('entro_' + hc)) return;
+  c.put('entro_' + hc, '1', 600);
+  bitacora_(MANDO_, 'entro_mando', 'Mando', '', '', '', 'aparato ' + hc);
+}
+
+/* ---------- Clave de mando: solo su huella con sal, en Propiedades del script ---------- */
+const huellaClave_ = (c, sal) => digest_(String(sal || '') + '|' + c);
+function esClaveMando_(c) {
+  const p = props_(), h = p.getProperty('HUELLA_MANDO');
+  if (h && c && String(c).length >= 12 && igual_(huellaClave_(String(c), p.getProperty('SAL_MANDO')), h)) return true;
+  Utilities.sleep(1500);
+  return false;
+}
+const ventanaAbierta_ = () => Number(props_().getProperty('VENTANA_MANDO') || 0) > Date.now();
+/* Se corre en el editor de Apps Script de ESTE municipio: borra la clave anterior y abre 15 minutos para poner otra. */
+function nuevaClaveDeMando() {
+  const p = props_();
+  p.deleteProperty('HUELLA_MANDO'); p.deleteProperty('SAL_MANDO');
+  p.setProperty('VENTANA_MANDO', String(Date.now() + VENTANA_MIN_ * 60000));
+  bitacora_(MANDO_, 'ventana_clave_mando', 'Config', '', '', '', VENTANA_MIN_ + ' minutos');
+  try { registro_(true); } catch (err) {}
+  Logger.log('Listo. Tiene ' + VENTANA_MIN_ + ' minutos: en Padrón · Mando toque este municipio y escriba su clave de mando nueva.');
+  return { ok: true };
+}
+/* {a:'fijarClave', nueva}: solo con la ventana abierta y sin clave. La primera que llega se queda y cierra la ventana. */
+function fijarClave_(d) {
+  if (!limite_('fijarClave', 20)) return { ok: false, error: 'Demasiados intentos. Espere un rato.' };
+  const nueva = String(d.nueva || '');
+  if (nueva.length < 12 || nueva.length > 200) return { ok: false, error: 'La clave debe tener al menos 12 letras o números.' };
+  const lk = LockService.getScriptLock(); lk.waitLock(20000);
+  try {
+    const p = props_();
+    if (p.getProperty('HUELLA_MANDO') || !ventanaAbierta_()) return { ok: false, cerrada: true, error: 'Este municipio no está esperando clave. En su Apps Script ejecute «nuevaClaveDeMando» y vuelva a intentar en menos de ' + VENTANA_MIN_ + ' minutos.' };
+    const sal = Utilities.getUuid();
+    p.setProperty('SAL_MANDO', sal); p.setProperty('HUELLA_MANDO', huellaClave_(nueva, sal)); p.deleteProperty('VENTANA_MANDO');
+  } finally { lk.releaseLock(); }
+  bitacora_(MANDO_, 'clave_mando_nueva', 'Config', '', '', '', 'desde Padrón · Mando');
+  try { registro_(true); } catch (err) {}
+  return { ok: true };
+}
+
+/* ---------- Registro: archivo chico en el Drive de ESTE municipio, compartido solo para leer con la cuenta del CID ----------
+   Lleva app, municipio, dirección del servidor, enlace corto, versión, fecha y si ya hay clave. Nunca claves ni datos.
+   La cuenta del CID es la editora de la hoja (no la dueña); si hay varias, se escribe en Config «CUENTA_CID». */
+function cuentaCid_() {
+  const c = config_('CUENTA_CID').toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(c)) return c;
+  try {
+    const libro = libro_(), dueno = String(libro.getOwner() ? libro.getOwner().getEmail() : '').toLowerCase();
+    const ed = libro.getEditors().map(x => String(x.getEmail()).toLowerCase()).filter(x => x && x !== dueno);
+    return ed.length === 1 ? ed[0] : '';
+  } catch (err) { return ''; }
+}
+function urlServidor_() {
+  let u = config_('URL_EXEC');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(u)) { try { u = String(ScriptApp.getService().getUrl() || ''); } catch (err) { u = ''; } }
+  return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(u) ? u : '';
+}
+function registro_(forzar) {
+  const c = CacheService.getScriptCache();
+  if (!forzar && c.get('registro')) return { ok: true, yaAnotado: true };
+  if (typeof DriveApp === 'undefined') return { ok: false };
+  const p = props_(), d = JSON.stringify({ app: 'Padrón', municipio: config_('MUNICIPIO'), exec: urlServidor_(), url: config_('URL_CORTA'),
+    version: VERSION, fecha: hoy_(), clave: p.getProperty('HUELLA_MANDO') ? 'lista' : 'falta', ventana: ventanaAbierta_() });
+  let f = null;
+  const id = p.getProperty('REGISTRO_ID');
+  if (id) try { f = DriveApp.getFileById(id); } catch (err) { f = null; }
+  if (f) { if (f.getBlob().getDataAsString('UTF-8') !== d) f.setContent(d); }
+  else { f = DriveApp.createFile(REGISTRO_ARCHIVO_, d, 'application/json'); p.setProperty('REGISTRO_ID', f.getId()); }
+  const cid = cuentaCid_();
+  if (cid && p.getProperty('REGISTRO_CON') !== cid) { f.addViewer(cid); p.setProperty('REGISTRO_CON', cid); }
+  c.put('registro', '1', 21600);
+  return { ok: true, sinCid: !cid };
+}
+/* Estado del cargador (lo anota Cargador.gs): última lectura buena de la versión maestra. */
+function cargadorEstado_() {
+  const p = props_(), ok = Number(p.getProperty('MAESTRA_OK') || 0);
+  return { ultima: ok ? new Date(ok).toISOString() : '', horas: ok ? Math.round((Date.now() - ok) / 36e5 * 10) / 10 : null, copia: !!p.getProperty('MAESTRA_ERR') };
+}
+
+/* ---------- Bitácora para la app de mando ---------- */
+function ultimasBitacora_(n) {
+  const h = hoja_('Bitacora'), u = h.getLastRow();
+  if (u < 2) return [];
+  const desde = Math.max(2, u - n + 1);
+  return h.getRange(desde, 1, u - desde + 1, HOJAS.Bitacora.length).getValues().map(r => obj_('Bitacora', r)).reverse();
+}
+const fechaHora_ = x => { const d = x instanceof Date ? x : new Date(x); return isNaN(d) ? String(x || '') : d.toISOString().slice(0, 16).replace('T', ' '); };
+function alertasRecientes_() {
+  const lim = Date.now() - 7 * 864e5;
+  return ultimasBitacora_(300).filter(b => b.accion === ALERTA_ && new Date(b.ts).getTime() >= lim)
+    .map(b => ({ fecha: fechaHora_(b.ts), texto: String(b.despues) + (b.motivo ? ' (' + b.motivo + ')' : '') }));
+}
+const ACCIONES_ = { entro_mando: 'Entró a la app de mando', ventana_clave_mando: 'Abrió ventana para clave de mando', clave_mando_nueva: 'Puso clave de mando nueva',
+  alerta_seguridad: 'Alerta de seguridad', ver_como: 'Vio la app como', entrar_mando: 'Entró como administrador desde el mando', enlace_nuevo: 'Creó enlace nuevo de',
+  alta_usuario: 'Alta de usuario', baja_usuario: 'Baja de usuario', alta: 'Alta', correccion: 'Corrección', edicion: 'Cambio' };
+function bitacoraMando_(n) {
+  const nombres = {}; filas_('Usuarios').forEach(x => nombres[x.id] = x.nombre);
+  return ultimasBitacora_(n).map(b => ({ fecha: fechaHora_(b.ts), quien: b.usuario === 'MANDO' ? MANDO_.nombre : (nombres[b.usuario] || String(b.usuario)),
+    ev: ACCIONES_[b.accion] || String(b.accion), det: [b.hoja, b.despues, b.motivo].filter(String).join(' · ').slice(0, 200), alerta: b.accion === ALERTA_ }));
+}
+
+/* ---------- Lo que la app de mando pinta en la tarjeta del municipio ----------
+   «Vencido» en el padrón: solicitudes abiertas con más de 30 días y eventos abiertos con fecha pasada.
+   «Requiere atención»: alertas de seguridad, personas en Revisar, entregas en Revisar o con alerta y personas sin CURP. */
+function resumenMando_() {
+  const r = resumenMunicipio_({ dias: 30 }), alertas = alertasRecientes_(), at = [];
+  alertas.slice(0, 2).forEach(a => at.push({ t: 'alerta', texto: '🛡 ' + a.texto }));
+  if (r.solicitudes_vencidas) at.push({ t: 'vencido', texto: r.solicitudes_vencidas + ' solicitud(es) sin respuesta en más de 30 días' });
+  if (r.eventos_vencidos) at.push({ t: 'vencido', texto: r.eventos_vencidos + ' evento(s) con fecha pasada sin cerrar' });
+  if (r.beneficiarios_revisar) at.push({ t: 'revisar', texto: r.beneficiarios_revisar + ' persona(s) para revisar (posible duplicado)' });
+  if (r.entregas_revisar || r.entregas_alerta) at.push({ t: 'revisar', texto: (r.entregas_revisar + r.entregas_alerta) + ' entrega(s) con alerta o para revisar' });
+  return Object.assign(r, { cargador: cargadorEstado_(), alertas: alertas.length, ventana: ventanaAbierta_(),
+    admins: filas_('Usuarios').filter(x => String(x.activo).toUpperCase() === 'SI' && x.rol === 'admin' && String(x.solo_lectura).toUpperCase() !== 'SI').length,
+    atencion: at.slice(0, 6) });
+}
+
+/* ---------- Personas, enlaces y «ver como» ---------- */
+const TIPOS_ = { admin: 'Administración', responsable: 'Responsable de área', capturista: 'Captura', consulta: 'Consulta' };
+function personasMando_() {
+  return { ok: true, tipos: TIPOS_, lista: filas_('Usuarios').filter(x => String(x.activo).toUpperCase() === 'SI' && String(x.solo_lectura).toUpperCase() !== 'SI')
+    .map(x => ({ id: String(x.id), nombre: String(x.nombre), rol: String(x.rol), tipo: TIPOS_[x.rol] || String(x.rol), areas: lista_(x.areas) })) };
+}
+/* El padrón guarda solo la huella de cada enlace: no se puede volver a ver. «Enlace» crea uno nuevo y el anterior deja de servir. */
+function enlaceMando_(d) {
+  const f = uno_('Usuarios', 'id', txt_(d.id, 40));
+  if (!f || String(f.o.activo).toUpperCase() !== 'SI' || String(f.o.solo_lectura).toUpperCase() === 'SI') return { ok: false, error: 'No encontré a esa persona.' };
+  const token = nuevoToken_();
+  cambia_('Usuarios', f.fila, 'token_hash', huella_(token));
+  bitacora_(MANDO_, 'enlace_nuevo', 'Usuarios', f.o.id, 'token_hash', '', String(f.o.nombre), d.via === 'wa' ? 'WhatsApp' : 'copiar');
+  const enl = enlace_(token, f.o.nombre), mun = config_('MUNICIPIO');
+  return { ok: true, enlace: enl, texto: 'Hola, ' + String(f.o.nombre).split(/\s+/)[0] + '. Este es su enlace personal para el padrón de beneficiarios' +
+    (mun ? ' de ' + mun : '') + ': ' + enl + ' . Es solo para usted: no lo comparta.' };
+}
+/* Acceso temporal (2 horas) que abre la app del municipio desde el mando:
+   · «Entrar como administrador»: todo lo del administrador; lo que haga queda en la bitácora a nombre de «Padrón · Mando».
+   · «Ver como» un tipo de usuario o una persona: su misma vista, solo para mirar (el servidor no deja guardar nada).
+   Se guarda solo la huella del código, en la memoria temporal del script; nunca en la hoja. */
+function paseMando_(d) {
+  const areas = (catalogos_().area || []), modo = String(d.modo || '');
+  let u;
+  if (modo === 'admin') u = { id: MANDO_.id, nombre: MANDO_.nombre, rol: 'admin', areas: [], soloLectura: false };
+  else if (modo === 'rol' && ROLES.indexOf(d.rol) >= 0) u = { id: MANDO_.id, nombre: 'Ver como · ' + TIPOS_[d.rol], rol: d.rol, areas, soloLectura: true };
+  else if (modo === 'persona') {
+    const f = uno_('Usuarios', 'id', txt_(d.id, 40));
+    if (!f || String(f.o.activo).toUpperCase() !== 'SI') return { ok: false, error: 'No encontré a esa persona.' };
+    u = { id: MANDO_.id, nombre: 'Ver como · ' + f.o.nombre, rol: String(f.o.rol), areas: lista_(f.o.areas), soloLectura: true };
+  } else return { ok: false, error: 'datos' };
+  const token = nuevoToken_();
+  CacheService.getScriptCache().put('tmp_' + huella_(token), JSON.stringify(u), PASE_SEG_);
+  bitacora_(MANDO_, modo === 'admin' ? 'entrar_mando' : 'ver_como', 'Mando', '', '', '', u.nombre, modo === 'admin' ? '' : 'solo para mirar');
+  return { ok: true, url: enlace_(token, ''), soloVer: u.soloLectura, horas: PASE_SEG_ / 3600 };
+}
+function accesoTemporal_(token) {
+  try { const t = CacheService.getScriptCache().get('tmp_' + huella_(token)); return t ? JSON.parse(t) : null; } catch (err) { return null; }
+}
+
+/* ---------- Entrada de la app de mando (POST con «clave») ---------- */
+function mando_(d) {
+  const a = String(d.a || '');
+  if (!d.clave) return a === 'fijarClave' ? fijarClave_(d) : { ok: false };
+  if (!limite_('mando', 600)) return { ok: false, error: 'Demasiada actividad. Espere un rato.' };
+  const fr = frenado_(d.d); if (fr) return fr;
+  if (!esClaveMando_(d.clave)) { fallo_(d.d, 'clave de mando equivocada'); return { ok: false, claveMala: true }; }
+  entradaMando_(d.d);
+  switch (a) {
+    case 'resumen': try { registro_(false); } catch (err) {} return resumenMando_();
+    case 'personas': return personasMando_();
+    case 'enlace': return enlaceMando_(d);
+    case 'pase': return paseMando_(d);
+    case 'bitacora': return { ok: true, lista: bitacoraMando_(80) };
+    default: return { ok: false, error: 'accion' };
+  }
 }

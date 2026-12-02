@@ -52,15 +52,32 @@ function crear(opciones = {}) {
   const libro = {
     getSheetByName: n => hojas[n] || null,
     insertSheet: n => (hojas[n] = new Hoja(n)),
+    /* Dueña (cuenta del municipio) y editoras (la del CID). opciones.editores cambia la lista. */
+    getOwner: () => ({ getEmail: () => 'municipio@ejemplo.mx' }),
+    getEditors: () => (opciones.editores || ['municipio@ejemplo.mx', 'cid@ejemplo.mx']).map(e => ({ getEmail: () => e })),
   };
+  /* Drive simulado: archivos con contenido y a quién se compartieron para leer. */
+  const archivos = {};
+  const archivo = (id) => ({ getId: () => id, setContent: t => { archivos[id].contenido = t; },
+    getBlob: () => ({ getDataAsString: () => archivos[id].contenido }), addViewer: e => { archivos[id].lectores.push(e); } });
   const ctx = {
     console,
+    Logger: { log() {} },
+    DriveApp: {
+      createFile: (nombre, contenido) => { const id = 'F' + Object.keys(archivos).length + 'xxxxxxxxxx'; archivos[id] = { nombre, contenido, lectores: [] }; return archivo(id); },
+      getFileById: id => { if (!archivos[id]) throw new Error('no existe'); return archivo(id); },
+      getFolderById: () => { throw new Error('sin carpeta'); },
+      createFolder: () => ({ getId: () => 'CARPETA', createFile: () => ({ getId: () => 'FOTO' }) }),
+    },
     SpreadsheetApp: { getActive: () => libro, getUi: () => { throw new Error('sin UI'); } },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
       DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      newBlob: (bytes, tipo, nombre) => ({ bytes, tipo, nombre }),
+      sleep() {},
       computeDigest: (alg, s) => [...crypto.createHash(alg).update(s, 'utf8').digest()],
       base64Encode: b => Buffer.from(b).toString('base64'),
       base64Decode: s => [...Buffer.from(s, 'base64')],
@@ -86,7 +103,7 @@ function crear(opciones = {}) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'servidor', opciones.archivo || 'Codigo.gs'), 'utf8'), ctx);
   /* Llamada como la haría la app: POST con JSON. */
   ctx.post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).contenido);
-  ctx.hojas = hojas; ctx.props = props; ctx.cache = cache; ctx.opciones = opciones;
+  ctx.hojas = hojas; ctx.props = props; ctx.cache = cache; ctx.opciones = opciones; ctx.archivos = archivos;
   /* Abrir la dirección /exec como en un navegador: devuelve el HTML de la app. */
   ctx.abrir = (parametros) => ctx.doGet({ parameter: parametros || {} }).contenido;
   return ctx;

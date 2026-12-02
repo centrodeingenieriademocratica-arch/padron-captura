@@ -38,4 +38,16 @@ Lo capturado sin señal se queda en el teléfono y se envía solo al volver la c
 
 Javier decidió (17-nov) que todo vive en Google: la cuenta del CID guarda solo el código maestro (carpeta «Apps CID / Padrón / Maestra», versiones servidor-vN) y la lista de municipios; los datos, siempre en la cuenta de cada municipio. No se usa Cloudflare.
 
-Pendiente: (1) cargador que tome la Maestra del Drive del CID cada 10 minutos, solo archivos cuyo dueño sea el CID, con copia local (modelo: Mérito); hoy todavía la toma de GitHub. (2) Registro: archivo chico en la cuenta del municipio, compartido solo para leer con el CID. (3) App de mando «Padrón · Mando» igual al modelo de Estructura territorial, con las piezas de «Apps CID / Timón / Maestra / Pieza común». La consola de `plataforma/admin` NO se publica (orden 36e).
+Pendiente: cargador que tome la Maestra del Drive del CID cada 10 minutos, solo archivos cuyo dueño sea el CID, con copia local (modelo: Timón); hoy todavía la toma de GitHub.
+
+## App de mando «Padrón · Mando» (orden 36e)
+
+Hecha con la Pieza común 1.2 de Timón. Claude nunca escribe ni lee las claves: las inventa Javier en la app.
+
+1. **Directorio (una vez, cuenta del CID):** en script.google.com, proyecto nuevo «Padrón · Directorio». Pegar `plataforma/directorio/Directorio.gs`; en Configuración del proyecto activar «Mostrar el archivo de manifiesto» y pegar `plataforma/directorio/appsscript.json`. Ejecutar `instalarDirectorio` (pide Drive solo para leer). Implementar › Aplicación web (Ejecutar como: yo · Acceso: cualquier usuario). Su dirección …/exec va en `plataforma/mando/config.js`.
+2. **Publicar la app:** desde `plataforma/mando`, `firebase hosting:sites:create cid-padron-mando` (una vez) y `firebase deploy --only hosting`. Queda en https://cid-padron-mando.web.app.
+3. **Abrirla:** pide inventar la clave de directorio y un PIN (antes de 30 minutos desde el paso 1; si se pasa, ejecutar `nuevaClaveDeDirectorio`).
+4. **Cada ayuntamiento:** en ⚙️ › «Agregar municipio» con su cuenta de Google. En el Apps Script del ayuntamiento, con el servidor F1.8 o más nuevo: la cuenta del CID debe ser editora de la hoja (o escribir su correo en Config, clave `CUENTA_CID`). Ejecutar `nuevaClaveDeMando` y, en menos de 15 minutos, tocar el municipio en Padrón · Mando e inventar su clave de mando. El municipio guarda solo la huella.
+5. **Qué ve:** «vencido» = solicitudes sin respuesta en más de 30 días y eventos con fecha pasada sin cerrar; «requiere atención» = alertas de seguridad, personas en Revisar y entregas con alerta.
+
+«Entrar» y «Ver como» piden al servidor del ayuntamiento un acceso temporal de 2 horas (solo se guarda su huella, en memoria). «Ver como» no deja guardar nada. Todo queda en la pestaña Bitacora del ayuntamiento.
