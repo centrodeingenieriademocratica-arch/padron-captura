@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Padrón · Mando",
+  "short_name": "Padrón Mando",
+  "description": "Padrón · Mando: todos los ayuntamientos del padrón de beneficiarios en un solo lugar (Centro de Ingeniería Democrática)",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#132a4e",
+  "theme_color": "#132a4e",
+  "icons": [
+    {"src": "/img/padron-mando-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/img/padron-mando-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/img/padron-mando-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "/img/padron-mando-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
