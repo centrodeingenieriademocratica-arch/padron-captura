@@ -90,6 +90,12 @@ prueba('bitácora para el mando: la más nueva primero, con nombres legibles', (
   const r = M('bitacora');
   assert.ok(r.ok && r.lista.length); assert.ok(r.lista.some(x => x.ev === 'Alerta de seguridad' && x.alerta));
 });
+prueba('freno general: cambiar el id del aparato en cada intento no sirve para adivinar la clave', () => {
+  const C = crear(); C.instalar_('Otro', ''); assert.ok(C.post({ a: 'fijarClave', nueva: CLAVE }).ok);
+  for (let i = 0; i < 20; i++) C.post({ a: 'resumen', clave: 'equivocada-123456', d: 'aparatoazar' + String(i).padStart(4, '0') });
+  assert.strictEqual(C.post({ a: 'resumen', clave: CLAVE, d: 'aparatonuevo999' }).pausa, true);
+  assert.ok(C.hojas.Bitacora.datos.some(f => f[2] === 'alerta_seguridad' && /varios aparatos/.test(f[8])));
+});
 prueba('nuevaClaveDeMando borra la huella y abre 15 minutos', () => {
   S.nuevaClaveDeMando();
   assert.strictEqual(M('resumen').ok, false);

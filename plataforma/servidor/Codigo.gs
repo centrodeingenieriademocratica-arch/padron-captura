@@ -750,11 +750,22 @@ function limite_(k, max) { const c = CacheService.getScriptCache(), kk = k + '_'
 /* Huella corta de un aparato: lo identifica en la bitácora sin guardar su id. */
 const huellaCorta_ = d => /^[a-z0-9]{10,40}$/.test(String(d || '')) ? digest_('aparato|' + d).replace(/[^A-Za-z0-9]/g, '').slice(0, 8) : 'sin-id';
 /* Freno: 5 claves equivocadas desde UN aparato lo pausan 15 minutos (solo a ese aparato) y queda una alerta en la bitácora. */
+/* Freno general (Pieza común 1.3): el id del aparato lo manda quien llama; si alguien lo cambia en cada intento, igual
+   lo para este contador de todos los aparatos: 20 fallos en 15 minutos pausan la clave de mando 15 minutos y dejan alerta. */
+const FRENO_GENERAL_ = 20;
 function frenado_(d) {
-  return CacheService.getScriptCache().get('freno_' + huellaCorta_(d)) ? { ok: false, pausa: true, error: 'Este aparato quedó en pausa 15 minutos por intentos equivocados.' } : null;
+  const c = CacheService.getScriptCache();
+  if (c.get('freno_general')) return { ok: false, pausa: true, error: 'La clave de mando de este municipio está en pausa 15 minutos por muchos intentos equivocados.' };
+  return c.get('freno_' + huellaCorta_(d)) ? { ok: false, pausa: true, error: 'Este aparato quedó en pausa 15 minutos por intentos equivocados.' } : null;
 }
 function fallo_(d, que) {
   const c = CacheService.getScriptCache(), hc = huellaCorta_(d), k = 'fallos_' + hc, n = Number(c.get(k) || 0) + 1;
+  const g = Number(c.get('fallos_general') || 0) + 1;
+  c.put('fallos_general', String(g), FRENO_SEG_);
+  if (g >= FRENO_GENERAL_) {
+    c.put('freno_general', '1', FRENO_SEG_); c.remove('fallos_general');
+    bitacora_({ id: 'ALERTA' }, ALERTA_, 'Mando', '', '', '', 'Clave de mando en pausa 15 minutos', FRENO_GENERAL_ + ' intentos equivocados desde varios aparatos');
+  }
   c.put(k, String(n), FRENO_SEG_);
   if (n >= FRENO_MAX_) {
     c.put('freno_' + hc, '1', FRENO_SEG_); c.remove(k);
