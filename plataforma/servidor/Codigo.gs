@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.7';
+const VERSION = 'F1.8';
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -365,20 +365,25 @@ function buscar_(u, d) {
   return { ok: true, resultados: rs.map(resumen_) };
 }
 
-/* Lista de un programa periódico: quienes ya lo recibieron antes (para marcar la nueva entrega). Solo nombres. */
+/* Lista de un programa periódico: quienes ya lo recibieron antes (para marcar la nueva entrega). Solo nombres,
+   y si ya recibieron en el periodo de hoy (ya: true), para que dos teléfonos no entreguen dos veces. */
 function listaPrograma_(u, d) {
   const p = uno_('Programas', 'id', txt_(d.programa_id));
   if (!p) return { ok: false, error: 'datos' };
   if (!puedeArea_(u, p.o.area)) return { ok: false, error: 'permiso' };
-  const vistos = {}, out = [];
+  const per = periodo_(String(p.o.periodicidad), hoy_(), '');
+  const vistos = {}, ya = {}, out = [];
   buscaFilas_('Entregas', 'programa_id', p.o.id).forEach(x => {
-    if (x.o.estado === 'Cancelada' || vistos[x.o.beneficiario_id]) return;
+    if (x.o.estado === 'Cancelada') return;
+    if (per && per !== 'unica' && x.o.periodo === per) ya[x.o.beneficiario_id] = true;
+    if (vistos[x.o.beneficiario_id]) return;
     vistos[x.o.beneficiario_id] = true;
     const b = uno_('Beneficiarios', 'id', x.o.beneficiario_id);
-    if (b && visible_(u, b.o)) out.push(resumen_(b.o));
+    if (b && String(b.o.activo).toUpperCase() !== 'NO' && visible_(u, b.o)) out.push(resumen_(b.o));
   });
+  out.forEach(r => { if (ya[r.id]) r.ya = true; });
   out.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
-  return { ok: true, programa_id: p.o.id, beneficiarios: out };
+  return { ok: true, programa_id: p.o.id, periodo: per, beneficiarios: out };
 }
 
 /* ---------- Sincronización: lote de operaciones capturadas en el teléfono ---------- */
@@ -410,12 +415,25 @@ function operacion_(u, tipo, d) {
     beneficiario: ['admin', 'responsable', 'capturista'], entrega: ['admin', 'responsable', 'capturista'],
     solicitud: ['admin', 'responsable', 'capturista'], integrante: ['admin', 'responsable', 'capturista'],
     correccion: ['admin', 'responsable', 'capturista'], evento: ['admin', 'responsable'], lote: ['admin', 'responsable'],
-    programa: ['admin', 'responsable'], editar: ['admin', 'responsable']
+    programa: ['admin', 'responsable'], editar: ['admin', 'responsable'], ausencia: ['admin', 'responsable', 'capturista']
   };
   if (!puede[tipo]) return { ok: false, error: 'accion' };
   if (puede[tipo].indexOf(u.rol) < 0) return { ok: false, error: 'permiso' };
   return ({ beneficiario: opBeneficiario_, entrega: opEntrega_, solicitud: opSolicitud_, integrante: opIntegrante_,
-    correccion: opCorreccion_, evento: opEvento_, lote: opLote_, programa: opPrograma_, editar: opEditar_ })[tipo](u, d);
+    correccion: opCorreccion_, evento: opEvento_, lote: opLote_, programa: opPrograma_, editar: opEditar_, ausencia: opAusencia_ })[tipo](u, d);
+}
+/* En la lista de un programa periódico, la persona no se presentó: no es entrega; queda en la bitácora con su periodo. */
+function opAusencia_(u, d) {
+  const p = uno_('Programas', 'id', txt_(d.programa_id, 40));
+  if (!p) return { ok: false, error: 'datos', campo: 'programa' };
+  if (!puedeArea_(u, p.o.area)) return { ok: false, error: 'permiso' };
+  const benId = idReal_(txt_(d.beneficiario_id, 40).toUpperCase());
+  if (!uno_('Beneficiarios', 'id', benId)) return { ok: false, error: 'datos', campo: 'beneficiario' };
+  const fecha = txt_(d.fecha, 10) || hoy_();
+  if (!fechaOk_(fecha)) return { ok: false, error: 'datos', campo: 'fecha' };
+  const per = periodo_(String(p.o.periodicidad), fecha, '');
+  bitacora_(u, 'no_se_presento', 'Entregas', benId, 'programa_id', '', p.o.id + ' · ' + per, txt_(d.motivo, 200) || 'No se presentó');
+  return { ok: true, id: benId, periodo: per };
 }
 
 /* Alta de beneficiario. Mismo CURP = misma persona: no se duplica y el id del teléfono queda como alias.
