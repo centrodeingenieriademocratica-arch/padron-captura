@@ -10,7 +10,7 @@ Reemplaza a la app de captura v13 (archivos de la raíz del repositorio), que si
 - **Dónde vive todo**: opción B del Arquitecto, 100% Google. Nada en Cloudflare. Ver `INSTALAR.md`.
 - **servidor/Codigo.gs** (versión maestra): Apps Script de **un** ayuntamiento, pegado en su hoja, que vive en una cuenta de Google gratuita del ayuntamiento. Menú *Padrón → 1. Configurar* crea las pestañas, los catálogos base y el enlace del administrador. Cómo instalarlo: `INSTALAR.md`.
 - **app/**: la app para celular. Como en la herramienta de estructura, la sirve el propio Apps Script del ayuntamiento en su dirección `/exec?u=CODIGO`. El servidor la toma de GitHub y la renueva cada 6 horas, así que las mejoras llegan a todos sin volver a pegar nada. Abierta como archivo suelto, sin servidor, funciona en modo de muestra.
-  - Buscar persona, alta (persona, hogar, grupo, institución, obra o unidad productiva; menor con tutor; CURP llena fecha y sexo), entrega en 3 pasos (quién recibe, apoyo y cantidad, evidencia: foto, firma, "no sabe firmar", folio de lista en papel, ubicación), entrega en evento o fila, solicitudes, pendientes y administración (programas, eventos, lotes, usuarios).
+  - Buscar persona, alta (persona, hogar, grupo, institución, obra o unidad productiva; menor con tutor; CURP llena fecha y sexo), entrega en 3 pasos (quién recibe, apoyo y cantidad, evidencia: foto, firma, "no sabe firmar", folio de lista en papel, ubicación), entrega en evento o fila, entrega periódica por lista (se marca entregado, representante o no se presentó; sirve sin señal con la última lista guardada; lista impresa para firmar en papel), solicitudes, pendientes y administración (programas, eventos, lotes, usuarios).
   - Todo se guarda primero en el teléfono y se envía solo cuando hay señal; si se envía dos veces no se duplica.
 - **pruebas/**: un simulador de Apps Script para probar sin Google.
   - `node plataforma/pruebas/servidor.test.js`: reglas del servidor.
@@ -43,9 +43,10 @@ Reemplaza a la app de captura v13 (archivos de la raíz del repositorio), que si
 - Mismo CURP es la misma persona: no se duplica, aunque se capture en dos teléfonos sin señal.
 - Sin CURP, nunca se une por nombre: si el nombre y la fecha de nacimiento coinciden, se guarda en "Revisar".
 - Ninguna regla bloquea una entrega real. Entrega repetida en el periodo, lote agotado o falta de evidencia se guardan con alerta.
+- En la lista de un programa periódico, quien ya recibió en el periodo de hoy aparece marcado; «no se presentó» no es entrega y queda en Bitacora.
 - Cada entrega se descuenta sola del primer lote del programa que tenga existencia.
 - Cada usuario solo opera los programas de sus áreas. Quien captura solo recibe nombre y localidad al buscar.
 - Los casos confidenciales solo los encuentra su área.
 - Las correcciones directas son del administrador o del responsable del área, con motivo. Quien captura pide la corrección.
 
-Estado: probado solo en el simulador (28 pruebas del servidor y 14 de la app). **No probado en Google real ni en un teléfono real.**
+Estado: probado solo en el simulador (35 pruebas del servidor y 15 de la app). **No probado en Google real ni en un teléfono real.**
