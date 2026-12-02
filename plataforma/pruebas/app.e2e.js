@@ -178,6 +178,33 @@ const { arrancar } = require('./servidor-local');
     assert.match(al, /lote/);
   });
 
+  await paso('lista periódica: marca entregado con folio de papel y funciona sin señal con la lista guardada', async () => {
+    /* María (la tutora) recibió la despensa en un periodo viejo: aparece en la lista y se le puede marcar. */
+    const maria = hoja('Beneficiarios').find(f => f[col('Beneficiarios', 'nombre')] === 'María Pérez Luna');
+    const vieja = hoja('Entregas')[1].slice();
+    vieja[col('Entregas', 'id')] = 'E-VIEJA0001'; vieja[col('Entregas', 'beneficiario_id')] = maria[0];
+    vieja[col('Entregas', 'fecha')] = '2000-01-10'; vieja[col('Entregas', 'periodo')] = '2000-B1'; vieja[col('Entregas', 'estado')] = 'Valida';
+    hoja('Entregas').push(vieja);
+    const antes = filas('Entregas');
+    await t.evaluate(() => saleEvento());
+    await t.click('text=Entrega periódica (lista)');
+    await t.waitForSelector('#li-l .it');
+    assert.strictEqual(await t.locator('#li-l .it').count(), 3);
+    assert.match(await t.textContent('#li-l .it:has-text("Ana")'), /Ya recibió en este periodo/);
+    await t.fill('#li-papel', 'LP-7');
+    await t.click('#li-l .it:has-text("María") >> text=Entregado');
+    await hasta(() => filas('Entregas') === antes + 1);
+    const nueva = hoja('Entregas')[antes + 1];
+    assert.strictEqual(nueva[col('Entregas', 'beneficiario_id')], maria[0]);
+    assert.match(String(nueva[col('Entregas', 'evidencia')]), /LP-7/);
+    await ctx2.setOffline(true);
+    await t.selectOption('#li-p', ''); await t.selectOption('#li-p', { index: 1 });
+    await t.waitForSelector('#li-l .it');
+    assert.match(await t.textContent('#li-i'), /lista guardada/);
+    assert.match(await t.textContent('#li-l .it:has-text("María")'), /Entregado/);
+    await ctx2.setOffline(false);
+  });
+
   await paso('el administrador da de baja al capturista y su enlace deja de servir', async () => {
     await pg.click('text=Ver usuarios');
     await pg.waitForSelector('#us-l .x');

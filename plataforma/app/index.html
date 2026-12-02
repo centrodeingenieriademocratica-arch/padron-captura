@@ -52,6 +52,7 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <div class="c"><div class="st" id="hola"></div>
 <button class="big" onclick="ir('v-bus')">🔎 Buscar persona y registrar apoyo</button>
 <button class="big s" onclick="ir('v-evs')">👥 Entrega en evento o fila</button>
+<button class="big s" onclick="ir('v-lis')">📋 Entrega periódica (lista)</button>
 <button class="big s" onclick="nuevaSolicitud()" id="b-sol">📝 Registrar una solicitud</button>
 <button class="big s" onclick="ir('v-pen')">📤 Mis pendientes <span id="npen"></span></button>
 <button class="big s" onclick="ir('v-adm')" id="b-adm" hidden>⚙️ Programas, eventos y usuarios</button></div>
@@ -122,6 +123,19 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <section id="v-evs" hidden><div class="c"><h1>Entrega en evento o fila</h1>
 <p class="st">Elija el evento. Después solo busca o registra a cada persona; el apoyo, el lugar y la fecha ya van puestos.</p>
 <div id="evl"></div><button class="s" onclick="volver()">← Volver</button></div></section>
+
+<!-- LISTA PERIÓDICA -->
+<section id="v-lis" hidden><div class="c"><h1>Entrega periódica (lista)</h1>
+<p class="st">Elija el apoyo. Aparece la lista de quienes ya lo reciben: solo marque a cada quien.</p>
+<label for="li-p">Apoyo</label><select id="li-p" onchange="abreLista()"></select>
+<div id="li-i" class="st"></div>
+<div id="li-x" hidden>
+<label for="li-papel">Folio de la lista firmada en papel (si firman en papel; se anota en cada entrega)</label><input id="li-papel" autocomplete="off">
+<label for="li-q">Buscar en la lista</label><input id="li-q" oninput="filtraLista()" autocomplete="off">
+<div id="li-l" style="margin-top:6px"></div>
+<button class="s" onclick="imprimeLista()">🖨️ Imprimir lista para firmar</button>
+<button class="s" onclick="ir('v-bus')">¿No está en la lista? Búsquela o regístrela</button></div>
+<button class="s" onclick="volver()">← Volver</button></div></section>
 
 <!-- SOLICITUD -->
 <section id="v-sol" hidden><div class="c"><h1>Solicitud</h1><p id="sol-q" style="font-weight:600"></p>

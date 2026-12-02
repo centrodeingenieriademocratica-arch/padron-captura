@@ -153,6 +153,23 @@ prueba('evento y lote: sobrepasar el lote manda a Revisar', () => {
 prueba('lista del programa periódico trae a quienes ya lo recibieron', () => {
   const r = S.post({ token: dif, a: 'lista', programa_id: 'P-DESP01' });
   assert.deepStrictEqual(r.beneficiarios.map(b => b.nombre), ['Ana Gómez Martínez', 'Rosa Luna']);
+  assert.ok(r.periodo, 'trae el periodo de hoy');
+});
+prueba('lista marca quién ya recibió en el periodo de hoy y «no se presentó» queda en bitácora', () => {
+  const antes = S.post({ token: dif, a: 'lista', programa_id: 'P-DESP01' });
+  const ana = antes.beneficiarios.find(b => b.nombre === 'Ana Gómez Martínez');
+  const rosa = antes.beneficiarios.find(b => b.nombre === 'Rosa Luna');
+  S.post({ token: dif, a: 'sync', ops: [op('entrega', { id: 'E-LISTA0001', beneficiario_id: ana.id, programa_id: 'P-DESP01', evidencia: [{ tipo: 'lista', ref: 'LP-1' }] })] });
+  const entregasRosa = () => S.hojas.Entregas.datos.filter(f => f[1] === rosa.id).length, n0 = entregasRosa();
+  const r = S.post({ token: dif, a: 'sync', ops: [op('ausencia', { beneficiario_id: rosa.id, programa_id: 'P-DESP01' })] });
+  assert.strictEqual(entregasRosa(), n0, 'no se crea una entrega');
+  assert.ok(r.resultados[0].ok, JSON.stringify(r.resultados[0]));
+  const despues = S.post({ token: dif, a: 'lista', programa_id: 'P-DESP01' });
+  assert.strictEqual(despues.beneficiarios.find(b => b.id === ana.id).ya, true);
+  assert.strictEqual(!!despues.beneficiarios.find(b => b.id === rosa.id).ya, !!rosa.ya, 'no presentarse no cuenta como entrega');
+  const b = S.hojas.Bitacora.datos.find(f => f[2] === 'no_se_presento' && f[4] === rosa.id);
+  assert.ok(b, 'queda en bitácora');
+  assert.strictEqual(S.post({ token: obras, a: 'sync', ops: [op('ausencia', { beneficiario_id: rosa.id, programa_id: 'P-DESP01' })] }).resultados[0].error, 'permiso');
 });
 prueba('solicitud y cambio de estatus con bitácora', () => {
   S.post({ token: dif, a: 'sync', ops: [op('solicitud', { id: 'S-0000001', beneficiario_id: 'T-CCCC3333', programa_id: 'P-DESP01', descripcion: 'Pide silla de ruedas' })] });

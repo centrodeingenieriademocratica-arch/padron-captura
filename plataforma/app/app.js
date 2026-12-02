@@ -44,6 +44,7 @@ function demo(b) {
     programas: [{ id: 'P-DEMO1', nombre: 'Despensa bimestral', area: 'DIF', unidad: 'paquetes', monto_unitario: 350, periodicidad: 'bimestral', evidencia: ['foto', 'firma'], tipo_beneficiario: 'persona', campos_extra: [] }],
     eventos: [{ id: 'EV-DEMO1', nombre: 'Entrega de despensas en el Centro', programa_id: 'P-DEMO1', fecha: hoy(), lugar: 'Explanada' }] };
   if (b.a === 'buscar') return { ok: true, resultados: norm(b.q).indexOf('ana') >= 0 ? [{ id: 'B-DEMO1', nombre: 'Ana Gómez Martínez', localidad: 'Centro', tipo: 'persona' }] : [] };
+  if (b.a === 'lista') return { ok: true, programa_id: b.programa_id, periodo: hoy().slice(0, 4) + '-B' + Math.ceil(+hoy().slice(5, 7) / 2), beneficiarios: [{ id: 'B-DEMO1', nombre: 'Ana Gómez Martínez', localidad: 'Centro', tipo: 'persona' }, { id: 'B-DEMO2', nombre: 'Rosa Luna', localidad: 'San Juan', tipo: 'persona', ya: true }] };
   if (b.a === 'sync') return { ok: true, resultados: b.ops.map(o => ({ op_id: o.op_id, ok: true, id: o.datos.id })) };
   return { ok: false, error: 'accion' };
 }
@@ -56,6 +57,7 @@ function ir(v, sinPila) {
   window.scrollTo(0, 0);
   if (v === 'v-pen') pintaPendientes();
   if (v === 'v-evs') pintaEventos();
+  if (v === 'v-lis') pintaListaProgs();
   if (v === 'v-bus') { $('bev').hidden = !MODO_EV; if (MODO_EV) $('bev').innerHTML = 'Evento: <b>' + esc(MODO_EV.nombre) + '</b> · <a href="#" onclick="saleEvento();return false">salir del evento</a>'; setTimeout(() => $('q').focus(), 50); }
 }
 function volver() { const v = PILA.pop(); ir(v && v !== 'v-ent' && v !== 'v-alta' ? v : 'v-ini', true); }
@@ -242,6 +244,76 @@ function pintaEventos() {
 }
 function entraEvento(id) { MODO_EV = (S.eventos || []).find(e => e.id === id) || null; const p = MODO_EV && (S.programas || []).find(x => x.id === MODO_EV.programa_id); if (MODO_EV && p) MODO_EV.area = p.area; PILA = []; $('q').value = ''; $('res').innerHTML = ''; ir('v-bus', true); }
 function saleEvento() { MODO_EV = null; PILA = []; ir('v-ini', true); }
+
+/* ---------- Lista periódica: quienes ya reciben el apoyo; solo se marca entregado, representante o no se presentó ---------- */
+const PERIODICOS = () => programasMios().filter(p => p.periodicidad && p.periodicidad !== 'unica');
+const leeLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+const ponLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let LISTA = null;
+function pintaListaProgs() {
+  const ps = PERIODICOS(), sel = $('li-p').value;
+  $('li-p').innerHTML = '<option value="">Elija el apoyo</option>' + ps.map(p => '<option value="' + esc(p.id) + '">' + esc(p.nombre) + ' · ' + esc(p.periodicidad.replace('_', ' ')) + '</option>').join('');
+  if (ps.some(p => p.id === sel)) $('li-p').value = sel; else if (ps.length === 1) $('li-p').value = ps[0].id;
+  $('li-i').textContent = ps.length ? '' : 'Su área no tiene apoyos periódicos (mensuales, bimestrales…). El responsable los da de alta en “Programas, eventos y usuarios”.';
+  abreLista();
+}
+async function abreLista() {
+  const pid = $('li-p').value; LISTA = null; $('li-x').hidden = true; $('li-l').innerHTML = ''; $('li-q').value = '';
+  if (!pid) return;
+  let l = null, aviso = '';
+  if (navigator.onLine || DEMO) {
+    $('li-i').textContent = 'Trayendo la lista…';
+    try { const x = await post({ a: 'lista', programa_id: pid }); if (x.ok) { l = { periodo: x.periodo || '', beneficiarios: x.beneficiarios || [], ts: Date.now() }; ponLS('lista:' + pid, l); } else aviso = x.error === 'permiso' ? 'Ese apoyo es de otra área.' : 'No se pudo traer la lista.'; }
+    catch (e) { aviso = 'Sin conexión con el servidor.'; }
+  } else aviso = 'Sin señal.';
+  if (!l) { l = leeLS('lista:' + pid, null); if (l) aviso += ' Se usa la lista guardada en este teléfono el ' + new Date(l.ts).toLocaleDateString('es-MX') + '.'; }
+  if (!l) { $('li-i').textContent = aviso + ' La primera vez necesita señal para traer la lista.'; return; }
+  LISTA = { pid, periodo: l.periodo, gente: l.beneficiarios, marcas: leeLS('marcas:' + pid + ':' + l.periodo, {}) };
+  $('li-i').innerHTML = (aviso ? '<span class="wn">' + esc(aviso.trim()) + '</span> ' : '') + esc(LISTA.gente.length + ' en la lista' + (LISTA.periodo && LISTA.periodo !== 'unica' ? ' · periodo ' + LISTA.periodo : '') + '.') +
+    (LISTA.gente.length ? '' : ' Todavía nadie ha recibido este apoyo: registre la primera entrega con “Buscar persona”.');
+  $('li-x').hidden = false; pintaLista();
+}
+const ETQ = { entregado: '✓ Entregado', representante: '✓ Entregado a representante', ausente: '✗ No se presentó' };
+function pintaLista() {
+  if (!LISTA) return;
+  const q = norm($('li-q').value);
+  $('li-l').innerHTML = LISTA.gente.filter(r => !q || norm(r.nombre).indexOf(q) >= 0).map(r => {
+    const m = LISTA.marcas[r.id], i = esc(r.id);
+    return '<div class="it"><b>' + esc(r.nombre) + '</b><div class="st">' + esc(r.localidad || '') + '</div>' +
+      (m ? '<div class="' + (m === 'ausente' ? 'wn' : 'ok') + '">' + ETQ[m] + '</div>'
+        : r.ya ? '<div class="ok">Ya recibió en este periodo</div>'
+        : '<button onclick="marca(\'' + i + '\',\'entregado\')">Entregado</button><button class="s" onclick="marca(\'' + i + '\',\'representante\')">Representante</button><button class="x" onclick="marca(\'' + i + '\',\'ausente\')">No se presentó</button>') + '</div>';
+  }).join('');
+}
+function filtraLista() { pintaLista(); }
+async function marca(id, tipo) {
+  const r = LISTA && LISTA.gente.find(x => x.id === id), p = LISTA && (S.programas || []).find(x => x.id === LISTA.pid);
+  if (!r || !p || LISTA.marcas[id]) return;
+  try {
+    if (tipo === 'ausente') await encola('ausencia', { beneficiario_id: id, programa_id: p.id, fecha: hoy() }, 'No se presentó: ' + r.nombre + ' (' + p.nombre + ')');
+    else {
+      let rep = '';
+      if (tipo === 'representante') { rep = (prompt('Nombre del representante y parentesco:') || '').trim(); if (!rep) return; }
+      const papel = $('li-papel').value.trim();
+      await encola('entrega', { id: rid('E'), beneficiario_id: id, programa_id: p.id, evento_id: '', fecha: hoy(), cantidad: 1, monto: '',
+        recibio: rep ? 'representante' : 'beneficiario', representante: rep, evidencia: papel ? [{ tipo: 'lista', ref: papel }] : [], lat: '', lng: '', datos_extra: '' }, p.nombre + ' → ' + r.nombre);
+    }
+  } catch (e) { if (e.message !== 'solo_lectura') msg('No se pudo guardar en el teléfono. Libere espacio e intente de nuevo.', 'e'); return; }
+  LISTA.marcas[id] = tipo; ponLS('marcas:' + LISTA.pid + ':' + LISTA.periodo, LISTA.marcas);
+  msg(ETQ[tipo] + ': ' + r.nombre + '.'); pintaLista();
+}
+/* Lista impresa ya llenada para firmar en papel: después se fotografía y su folio se anota arriba. */
+function imprimeLista() {
+  if (!LISTA) return;
+  const p = (S.programas || []).find(x => x.id === LISTA.pid) || {}, w = window.open('', '_blank');
+  if (!w) return msg('El teléfono bloqueó la ventana para imprimir. Permita ventanas emergentes.', 'e');
+  const filas = LISTA.gente.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.nombre) + '</td><td>' + esc(r.localidad || '') + '</td><td></td><td></td></tr>').join('');
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Lista para firmar</title><style>body{font:13px Arial,sans-serif;margin:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:6px;text-align:left}td:nth-child(4),td:nth-child(5){width:22%;height:28px}h1{font-size:16px;margin:0 0 4px}</style>' +
+    '<h1>' + esc((S.municipio || '') + ' · ' + (p.nombre || '')) + '</h1><p>Área: ' + esc(p.area || '') + ' · Periodo: ' + esc(LISTA.periodo || '') + ' · Fecha: ________ · Folio: ________</p>' +
+    '<table><tr><th>#</th><th>Nombre</th><th>Localidad</th><th>Firma o huella</th><th>Recibió otra persona (nombre)</th></tr>' + filas + '</table>' +
+    '<p>Entregó: ______________________ · Firma: ______________</p>');
+  w.document.close(); w.focus(); try { w.print(); } catch (e) {}
+}
 
 /* ---------- Solicitudes ---------- */
 function nuevaSolicitud() { MODO_EV = null; msg('Busque a la persona y toque “Solicitud”.', 'w'); ir('v-bus'); }
