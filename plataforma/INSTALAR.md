@@ -44,6 +44,10 @@ Pendiente: cargador que tome la Maestra del Drive del CID cada 10 minutos, solo 
 
 Hecha con la Pieza común 1.2 de Timón. Claude nunca escribe ni lee las claves: las inventa Javier en la app.
 
+**Lista para una sola sentada (estándar 3-dic: Javier no pega código ni corre comandos).** Estado al 8-dic: código en main (#29), nada publicado.
+- Claude, con la PC de Javier conectada: pasos 1 y 2 (crear y publicar «Padrón · Directorio» en la cuenta del CID, poner su …/exec en `plataforma/mando/config.js` con un commit, crear el sitio y publicar cid-padron-mando); pegar `plataforma/servidor/Cargador.gs` en Atlixco y en Chiautzingo y hacer Nueva versión (sus datos y enlaces no cambian).
+- Javier, solo esto: el clic «Permitir» de Google la primera vez en cada proyecto (Directorio, Atlixco, Chiautzingo), y teclear en la app su clave de directorio, su PIN y la clave de mando de cada municipio dentro de la ventana de 15 a 30 minutos.
+
 1. **Directorio (una vez, cuenta del CID):** en script.google.com, proyecto nuevo «Padrón · Directorio». Pegar `plataforma/directorio/Directorio.gs`; en Configuración del proyecto activar «Mostrar el archivo de manifiesto» y pegar `plataforma/directorio/appsscript.json`. Ejecutar `instalarDirectorio` (pide Drive solo para leer). Implementar › Aplicación web (Ejecutar como: yo · Acceso: cualquier usuario). Su dirección …/exec va en `plataforma/mando/config.js`.
 2. **Publicar la app:** desde `plataforma/mando`, `firebase hosting:sites:create cid-padron-mando` (una vez) y `firebase deploy --only hosting`. Queda en https://cid-padron-mando.web.app.
 3. **Abrirla:** pide inventar la clave de directorio y un PIN (antes de 30 minutos desde el paso 1; si se pasa, ejecutar `nuevaClaveDeDirectorio`).
