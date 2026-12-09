@@ -269,5 +269,33 @@ prueba('«ver como» de la app de mando: mira todo lo del rol, no guarda ni camb
   assert.strictEqual(S.post({ token: normal.token, a: 'login' }).usuario.soloLectura, false);
 });
 
+prueba('entrega que cumple una petición de Cumplimos guarda su folio (y solo un folio válido)', () => {
+  const r = S.post({ token: dif, a: 'sync', ops: [
+    op('beneficiario', { id: 'T-CUMP0001', nombre: 'Rosa Pérez Cumplida', localidad: 'Centro', area: 'DIF' }),
+    op('entrega', { id: 'E-CUMP0001', beneficiario_id: 'T-CUMP0001', programa_id: 'P-DESP01', fecha: '2026-12-01', cantidad: 1,
+      origen: 'Cumplimos pet 12 · Rosa Pérez', evidencia: [{ tipo: 'lista', ref: 'LP-9' }] }),
+    op('entrega', { id: 'E-CUMP0002', beneficiario_id: 'T-CUMP0001', programa_id: 'P-DESP01', fecha: '2026-12-02', cantidad: 1,
+      origen: '=HYPERLINK("x")', evidencia: [{ tipo: 'lista', ref: 'LP-10' }] })] });
+  assert.ok(r.resultados.every(x => x.ok), JSON.stringify(r));
+  assert.strictEqual(r.resultados[1].origen, 'Cumplimos PET-12');
+  const e = id => S.hojas.Entregas.datos.find(f => f[0] === id), c = S.hojas.Entregas.datos[0].indexOf('origen');
+  assert.ok(c > 0, 'falta la columna origen');
+  assert.strictEqual(e('E-CUMP0001')[c], 'Cumplimos PET-12');
+  assert.strictEqual(e('E-CUMP0002')[c], '');
+  assert.ok(S.post({ token: adm, a: 'resumen' }).entregas_cumplimos >= 1);
+});
+prueba('«¿Le sirve?»: cualquier rol opina, no se duplica y la app de mando ve los números', () => {
+  const con = S.post({ token: adm, a: 'crearUsuario', nombre: 'Consulta Opina', rol: 'consulta', areas: ['DIF'] }).token;
+  const r1 = S.post({ token: dif, a: 'sync', ops: [op('opinion', { id: 'O-OPIN0001', sirve: 'si', parte: 'Registrar apoyo', comentario: 'Rápida' }, 'OP-OPINA0001')] });
+  const r2 = S.post({ token: dif, a: 'sync', ops: [op('opinion', { id: 'O-OPIN0001', sirve: 'si' }, 'OP-OPINA0002')] });
+  const r3 = S.post({ token: con, a: 'sync', ops: [op('opinion', { id: 'O-OPIN0002', sirve: 'no', comentario: 'No encuentro a la gente' })] });
+  const r4 = S.post({ token: dif, a: 'sync', ops: [op('opinion', { id: 'O-OPIN0003', sirve: 'quizas' })] });
+  assert.ok(r1.resultados[0].ok && r2.resultados[0].ok && r3.resultados[0].ok, JSON.stringify([r1, r2, r3]));
+  assert.strictEqual(r4.resultados[0].error, 'datos');
+  assert.strictEqual(S.hojas.Opiniones.datos.length - 1, 2);
+  const m = S.post({ token: adm, a: 'resumen' }).opiniones;
+  assert.deepStrictEqual(m, { si: 1, mas_o_menos: 0, no: 1 });
+});
+
 console.log('\n' + (n - fallas) + ' de ' + n + ' pruebas pasaron.');
 process.exit(fallas ? 1 : 0);
