@@ -1,51 +1,60 @@
-/* © Centro de Ingeniería Democrática. Bóveda de Padrón · Mando (Pieza común 1.2 de Timón): las claves (de directorio y de mando de cada municipio)
-   viven SOLO en este celular, cifradas con el PIN del dueño (PBKDF2 + AES-GCM, del propio navegador).
-   Sin el PIN no se pueden leer. Nunca viajan a otro lado más que al servidor de su propio municipio (o al directorio).
+/* © Centro de Ingeniería Democrática. Bóveda de Padrón · Mando (Pieza común de Timón): la sesión (de la entrada con Google) y las claves de mando de
+   cada municipio viven SOLO en este celular, cifradas (AES-GCM del propio navegador) con una llave que se crea aquí y que
+   el navegador guarda sin dejarla sacar (no exportable, en IndexedDB). Desde el 2-dic-2026 ya no hay PIN: quien abre
+   Mando es la cuenta de Google del CID. Nunca viajan a otro lado más que al servidor de su propio municipio (o al directorio).
    Se usa desde admin.js. Expone self.Boveda. */
 (function () {
   'use strict';
-  var K = 'pm_boveda', ITER = 310000, LLAVE = null, DATOS = null;
+  var K = 'pm_boveda2', VIEJA = 'pm_boveda', LLAVE = null, DATOS = null;
   var enc = new TextEncoder(), dec = new TextDecoder();
   function b64(a) { var s = ''; new Uint8Array(a).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s); }
   function deb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-  function derivar(pin, sal) {
-    return crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']).then(function (base) {
-      return crypto.subtle.deriveKey({name: 'PBKDF2', salt: sal, iterations: ITER, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  function base() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open('padron-mando', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('llaves'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+  }
+  function tx(modo, f) {
+    return base().then(function (db) {
+      return new Promise(function (ok, no) {
+        var t = db.transaction('llaves', modo), x = f(t.objectStore('llaves'));
+        t.oncomplete = function () { ok(x && x.result); }; t.onerror = function () { no(t.error); };
+      });
+    });
+  }
+  function llave() {
+    return tx('readonly', function (s) { return s.get('boveda'); }).then(function (k) {
+      if (k) return k;
+      return crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']).then(function (n) {
+        return tx('readwrite', function (s) { s.put(n, 'boveda'); }).then(function () { return n; });
+      });
     });
   }
   function guardar() {
-    var iv = crypto.getRandomValues(new Uint8Array(12)), g = JSON.parse(ls(K));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
     return crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, LLAVE, enc.encode(JSON.stringify(DATOS))).then(function (c) {
-      g.iv = b64(iv); g.c = b64(c); ls(K, JSON.stringify(g));
+      ls(K, JSON.stringify({v: 2, iv: b64(iv), c: b64(c)}));
     });
   }
   self.Boveda = {
-    existe: function () { return !!ls(K); },
     abierta: function () { return !!DATOS; },
-    /* Crea la bóveda con un PIN nuevo. */
-    crear: function (pin, datos) {
-      var sal = crypto.getRandomValues(new Uint8Array(16));
-      ls(K, JSON.stringify({v: 1, sal: b64(sal), iter: ITER, fallos: 0}));
-      return derivar(pin, sal).then(function (k) { LLAVE = k; DATOS = datos || {dir: '', mun: {}}; return guardar(); });
-    },
-    /* Abre con el PIN. Tras 10 PIN equivocados seguidos se borra (las claves se vuelven a escribir). */
-    abrir: function (pin) {
-      var g = JSON.parse(ls(K) || 'null'); if (!g) return Promise.reject(new Error('sin bóveda'));
-      return derivar(pin, deb64(g.sal)).then(function (k) {
+    /* Abre (o crea) la bóveda de este celular. La de antes (con PIN) ya no se puede leer sin PIN: se borra. */
+    abrir: function () {
+      ls(VIEJA, null);
+      return llave().then(function (k) {
+        LLAVE = k; var g = JSON.parse(ls(K) || 'null');
+        if (!g) { DATOS = {ses: '', mun: {}}; return true; }
         return crypto.subtle.decrypt({name: 'AES-GCM', iv: deb64(g.iv)}, k, deb64(g.c)).then(function (t) {
-          LLAVE = k; DATOS = JSON.parse(dec.decode(t)); g.fallos = 0; ls(K, JSON.stringify(Object.assign(JSON.parse(ls(K)), {fallos: 0}))); return true;
-        }, function () {
-          g.fallos = (g.fallos || 0) + 1;
-          if (g.fallos >= 10) { ls(K, null); return 'borrada'; }
-          ls(K, JSON.stringify(g)); return 10 - g.fallos;
-        });
+          DATOS = JSON.parse(dec.decode(t)); DATOS.mun = DATOS.mun || {}; return true;
+        }, function () { DATOS = {ses: '', mun: {}}; ls(K, null); return true; });
       });
     },
-    cerrar: function () { LLAVE = null; DATOS = null; },
-    olvidarTodo: function () { LLAVE = null; DATOS = null; ls(K, null); },
-    dir: function () { return DATOS ? DATOS.dir : ''; },
-    ponDir: function (c) { DATOS.dir = c; return guardar(); },
+    olvidarTodo: function () { DATOS = {ses: '', mun: {}}; ls(K, null); return tx('readwrite', function (s) { s.delete('boveda'); }).then(function () { LLAVE = null; return llave().then(function (k) { LLAVE = k; }); }); },
+    ses: function () { return DATOS ? DATOS.ses || '' : ''; },
+    ponSes: function (s) { DATOS.ses = s || ''; return guardar(); },
     clave: function (id) { return DATOS && DATOS.mun[id] || ''; },
     ponClave: function (id, c) { if (c) DATOS.mun[id] = c; else delete DATOS.mun[id]; return guardar(); },
     cuantas: function () { return DATOS ? Object.keys(DATOS.mun).length : 0; }
