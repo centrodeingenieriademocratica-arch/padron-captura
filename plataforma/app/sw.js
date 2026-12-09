@@ -1,6 +1,6 @@
 /* Guarda la app en el teléfono para abrirla sin señal. Lo del servidor nunca se guarda aquí. */
-const V = 'padron-municipal-1';
-const ARCH = ['./', 'index.html', 'app.js', 'config.js', 'manifest.json'];
+const V = 'padron-municipal-2';
+const ARCH = ['./', 'index.html', 'app.js', 'importar.js', 'config.js', 'manifest.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(ARCH))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
