@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.9'; /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
+const VERSION = 'F1.10'; /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -21,11 +21,11 @@ const HOJAS = {
     'fuente_recurso', 'evidencia', 'confidencial', 'campos_extra', 'activo', 'creado', 'creado_por'],
   Beneficiarios: ['id', 'tipo', 'curp', 'nombre', 'nombre_norm', 'nacimiento', 'sexo', 'telefono', 'localidad', 'colonia',
     'direccion', 'cp', 'lat', 'lng', 'precision_m', 'origen_ubicacion', 'grupos', 'grupo_otro', 'tutor_id', 'datos_extra',
-    'estado', 'posible_duplicado_de', 'confidencial', 'area_alta', 'alta_por', 'alta_ts', 'activo'],
+    'estado', 'posible_duplicado_de', 'confidencial', 'area_alta', 'alta_por', 'alta_ts', 'activo', 'fuente', 'areas'],
   Integrantes: ['id', 'grupo_id', 'persona_id', 'rol', 'alta_por', 'alta_ts'],
   Eventos: ['id', 'nombre', 'programa_id', 'area', 'fecha', 'lugar', 'lat', 'lng', 'localidad', 'estado', 'creado_por', 'creado'],
   Entregas: ['id', 'beneficiario_id', 'programa_id', 'evento_id', 'solicitud_id', 'lote_id', 'fecha', 'periodo', 'cantidad',
-    'unidad', 'monto', 'recibio', 'representante', 'evidencia', 'lat', 'lng', 'area', 'capturista', 'estado', 'alerta', 'ts', 'datos_extra'],
+    'unidad', 'monto', 'recibio', 'representante', 'evidencia', 'lat', 'lng', 'area', 'capturista', 'estado', 'alerta', 'ts', 'datos_extra', 'fuente'],
   Solicitudes: ['id', 'beneficiario_id', 'programa_id', 'area', 'fecha', 'descripcion', 'estatus', 'actualizado', 'capturista'],
   Lotes: ['id', 'programa_id', 'descripcion', 'cantidad', 'unidad', 'fecha', 'proveedor', 'factura', 'fuente_recurso', 'creado_por', 'creado'],
   Alias: ['id_telefono', 'id_real', 'ts'],
@@ -291,7 +291,11 @@ function armaApp_() {
     html = index.replace(/<link rel="manifest"[^>]*>/, '')
       .replace('<script src="config.js"></script>', '<!--CONFIG-->')
       .replace('<script src="app.js"></script>', () => '<script>' + js + '</script>');
-    if (html.indexOf('<!--CONFIG-->') < 0 || html.indexOf('src="app.js"') >= 0) throw new Error('forma');
+    if (html.indexOf('<script src="importar.js"></script>') >= 0) { /* importar padrones de Excel o CSV (F1.10) */
+      const imp = trae('importar.js').replace(/<\/script/gi, '<\\/script');
+      html = html.replace('<script src="importar.js"></script>', () => '<script>' + imp + '</script>');
+    }
+    if (html.indexOf('<!--CONFIG-->') < 0 || /src="(app|importar)\.js"/.test(html)) throw new Error('forma');
     guardaCopia_(html);
   } catch (err) {
     html = leeCopia_();
@@ -455,12 +459,18 @@ function opBeneficiario_(u, d) {
   const tipos = CATALOGOS_BASE.tipo_beneficiario, tipo = tipos.indexOf(d.tipo) >= 0 ? d.tipo : 'persona';
   const idTel = txt_(d.id, 40).toUpperCase(), nombre = txt_(d.nombre, 150);
   if (!ID_RE.test(idTel) || !nombre) return { ok: false, error: 'datos' };
-  const curp = txt_(d.curp, 18).toUpperCase();
+  const curp = txt_(d.curp, 18).toUpperCase(), area = txt_(d.area, 80), fuente = txt_(d.fuente, 200) || 'Captura en app';
   if (curp && !CURP_RE.test(curp)) return { ok: false, error: 'datos', campo: 'curp' };
   if (tipo === 'persona' && curp) {
     const ex = uno_('Beneficiarios', 'curp', curp);
     if (ex) {
       if (ex.o.id !== idTel) agrega_('Alias', { id_telefono: idTel, id_real: ex.o.id, ts: new Date() });
+      /* Procedencia: la misma persona viene en el padrón de otra área. Se anota el área; no se cambia ningún otro dato. */
+      const areas = lista_(ex.o.areas || ex.o.area_alta);
+      if (area && areas.indexOf(area) < 0) {
+        cambia_('Beneficiarios', ex.fila, 'areas', areas.concat(area).join('; '));
+        bitacora_(u, 'tambien_en_area', 'Beneficiarios', ex.o.id, 'areas', areas.join('; '), area, fuente);
+      }
       return { ok: true, id: ex.o.id, aviso: 'ya_registrado' };
     }
   }
@@ -488,7 +498,7 @@ function opBeneficiario_(u, d) {
     origen_ubicacion: conPunto ? (d.origen_ubicacion === 'mapa' ? 'mapa' : 'GPS') : (txt_(d.direccion) ? 'pendiente_direccion' : 'pendiente'),
     grupos: grupos.join('; '), grupo_otro: txt_(d.grupo_otro, 80), tutor_id: d.tutor_id ? idReal_(txt_(d.tutor_id, 40).toUpperCase()) : '',
     datos_extra: d.datos_extra ? JSON.stringify(d.datos_extra).slice(0, 2000) : '', estado, posible_duplicado_de: dup,
-    confidencial: d.confidencial ? 'SI' : '', area_alta: txt_(d.area, 80), alta_por: u.id, alta_ts: new Date(), activo: 'SI'
+    confidencial: d.confidencial ? 'SI' : '', area_alta: area, alta_por: u.id, alta_ts: new Date(), activo: 'SI', fuente, areas: area
   });
   bitacora_(u, 'alta', 'Beneficiarios', idTel, 'estado', '', estado);
   return { ok: true, id: idTel, estado, avisos };
@@ -544,8 +554,11 @@ function opEntrega_(u, d) {
   /* Inventario: si no se dice de qué lote sale, se toma el primer lote del programa que aún tenga existencia. */
   const usadoDe_ = id => buscaFilas_('Entregas', 'lote_id', id).filter(x => x.o.estado !== 'Cancelada')
     .reduce((s, x) => s + Number(x.o.cantidad || 0), 0);
+  /* Una entrega importada de un padrón viejo ya ocurrió: no se descuenta de los lotes de hoy. */
+  const fuente = txt_(d.fuente, 200) || 'Captura en app', importada = /^Importado/.test(fuente);
   let loteId = txt_(d.lote_id, 40).toUpperCase();
-  if (loteId) {
+  if (importada) loteId = '';
+  else if (loteId) {
     const lote = uno_('Lotes', 'id', loteId);
     if (!lote) alertas.push('lote_desconocido');
     else if (usadoDe_(loteId) + cantidad > Number(lote.o.cantidad)) alertas.push('lote_agotado');
@@ -558,16 +571,16 @@ function opEntrega_(u, d) {
     }
   }
   const evid = lista_(p.o.evidencia), fotos = guardaEvidencia_(id, d.evidencia);
-  const faltan = evid.filter(t => !fotos.some(f => f.tipo === t));
+  const faltan = importada ? [] : evid.filter(t => !fotos.some(f => f.tipo === t)); /* la evidencia de lo importado es el archivo del área */
   if (faltan.length) alertas.push('falta_evidencia:' + faltan.join(','));
   const la = Number(d.lat), lo = Number(d.lng), punto = d.lat !== '' && d.lat != null && enMexico_(la, lo);
   const estado = alertas.some(a => a !== 'lote_desconocido' && a.indexOf('falta_evidencia') !== 0) ? 'Revisar' : 'Valida';
   agrega_('Entregas', {
     id, beneficiario_id: benId, programa_id: p.o.id, evento_id: ev ? ev.o.id : '', solicitud_id: txt_(d.solicitud_id, 40).toUpperCase(),
     lote_id: loteId, fecha, periodo: per, cantidad, unidad: p.o.unidad, monto, recibio: d.recibio === 'representante' ? 'representante' : 'beneficiario',
-    representante: d.recibio === 'representante' ? txt_(d.representante, 150) : '', evidencia: fotos.map(f => f.tipo + ':' + f.ref).join(';'),
+    representante: d.recibio === 'representante' ? txt_(d.representante, 150) : '', evidencia: importada ? 'archivo:' + fuente : fotos.map(f => f.tipo + ':' + f.ref).join(';'),
     lat: punto ? la : (ev ? ev.o.lat : ''), lng: punto ? lo : (ev ? ev.o.lng : ''), area: p.o.area, capturista: u.id, estado,
-    alerta: alertas.join(';'), ts: new Date(), datos_extra: d.datos_extra ? JSON.stringify(d.datos_extra).slice(0, 2000) : ''
+    alerta: alertas.join(';'), ts: new Date(), datos_extra: d.datos_extra ? JSON.stringify(d.datos_extra).slice(0, 2000) : '', fuente
   });
   if (String(p.o.confidencial).toUpperCase() === 'SI' && String(b.o.confidencial).toUpperCase() !== 'SI') {
     cambia_('Beneficiarios', b.fila, 'confidencial', 'SI');
