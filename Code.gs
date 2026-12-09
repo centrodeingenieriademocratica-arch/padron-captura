@@ -267,7 +267,20 @@ function quien_(c){if(!c)return null;const h=hash_(c),v=sh_("Claves").getDataRan
 function json_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
 /* Elige la hoja del ayuntamiento por el código m del enlace. */
 function ayto_(m){const id=/^[A-Z0-9]{12}$/.test(String(m||""))?SP_().getProperty("T:"+m):null;SS=id?SpreadsheetApp.openById(id):null;return!!SS}
-function doGet(e){const ok=ayto_(e&&e.parameter&&e.parameter.m);return json_({ok:true,servicio:"padron-captura",mun:ok?MUN_():""})}
+/* Entrar con Google: solo la cuenta dueña del servidor (la del Centro). Abre ?a=google&m=CODIGO en el navegador donde
+   ya inició sesión en Google; se crea una clave de administrador para ese navegador y se abre la app con ella. */
+function google_(m){
+ const pag=t=>HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font:17px/1.5 system-ui,sans-serif;max-width:440px;margin:40px auto;padding:16px;color:#132a4e">'+t+'</div>').setTitle("Padrón · Entrar con Google").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+ const yo=String(Session.getActiveUser().getEmail()||"").toLowerCase(),duena=String(Session.getEffectiveUser().getEmail()||"").toLowerCase();
+ if(!ayto_(m))return pag("Este enlace está incompleto. Ábralo desde la app del ayuntamiento.");
+ if(!yo)return pag("No se reconoce su cuenta de Google. Inicie sesión en Google con la cuenta del Centro en este navegador y vuelva a abrir el enlace.");
+ if(yo!==duena)return pag("Esta cuenta de Google no tiene acceso a este padrón. Solo entra la cuenta del Centro.");
+ const url=SP_().getProperty("URL");if(!url)return pag("Falta la dirección del servidor: en la hoja central use Padrón → 2. Nuevo ayuntamiento una vez.");
+ const L=LockService.getScriptLock();L.waitLock(20000);let k;
+ try{k=clave_("Cuenta del Centro (Google) · "+Utilities.formatDate(new Date(),"America/Mexico_City","yyyy-MM-dd HH:mm"),MUN_(),"admin")}finally{L.releaseLock()}
+ const ir=PAGINA+"?srv="+encodeURIComponent(url)+"&m="+m+"&k="+k;
+ return pag('<b>'+String(MUN_()).replace(/[<>&"]/g,"")+'</b><p>Cuenta reconocida.</p><p><a href="'+ir+'" target="_top" style="display:block;text-align:center;background:#132a4e;color:#fff;padding:14px;border-radius:10px;text-decoration:none;font-weight:600">Abrir la app</a></p><script>try{window.top.location.href='+JSON.stringify(ir)+'}catch(e){}</script>')}
+function doGet(e){if(e&&e.parameter&&e.parameter.a==="google")return google_(e.parameter.m);const ok=ayto_(e&&e.parameter&&e.parameter.m);return json_({ok:true,servicio:"padron-captura",mun:ok?MUN_():""})}
 
 function doPost(e){
  try{const d=JSON.parse(e.postData.contents);if(!ayto_(d.m))return json_({ok:false,error:"enlace"});

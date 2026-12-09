@@ -27,6 +27,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 input.bad,select.bad{border:2px solid var(--er)}
 input[type=checkbox]{width:24px;min-height:24px;margin-right:10px;vertical-align:middle;accent-color:var(--ve);flex:none}
 .ck{display:flex;align-items:center;margin:8px 0;color:var(--ink);font-size:16px;min-height:32px}
+.btn2[hidden]{display:none}.btn2{display:flex;align-items:center;justify-content:center;min-height:50px;margin-top:10px;border:2px solid var(--ac);border-radius:10px;color:var(--ac);font-weight:600;text-decoration:none;text-align:center;padding:0 12px}
 button{min-height:50px;padding:0 16px;font:inherit;font-weight:600;border-radius:10px;border:0;background:var(--ac);color:var(--onac);width:100%;margin-top:10px;cursor:pointer}
 button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}
 button.chico{width:auto;min-height:40px;margin:6px 6px 0 0;padding:0 12px;font-size:14px}
@@ -46,7 +47,8 @@ input[readonly]{opacity:.65}
 <section id="login" class="c" hidden><h1 id="tl">Padrón de beneficiarios</h1>
 <p class="st">Si su administrador le mandó un enlace, ábralo: entra solo, sin escribir nada.</p>
 <label for="k">O escriba su clave de 10 caracteres</label><input id="k" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10">
-<button onclick="entrar()">Entrar</button><p class="st">Necesita señal solo para entrar la primera vez. Después funciona sin señal.</p></section>
+<button onclick="entrar()">Entrar</button>
+<a id="gg" class="btn2" hidden>Soy la cuenta del Centro: entrar con Google</a><p class="st">Necesita señal solo para entrar la primera vez. Después funciona sin señal.</p></section>
 <section id="app" hidden>
 <div class="c"><h2>Envío al servidor</h2>
 <div class="st" id="est"></div>
@@ -419,7 +421,7 @@ async function pinta(){const q=await all("cola"),hh=(await all("hist")).sort((a,
 async function reintenta(id){const r=await get("cola",id);if(!r)return;delete r.rech;await put("cola",r);await pinta();sync(true)}
 async function borra(id){const r=await get("cola",id);if(!r||!confirm("¿Borrar el registro de "+r.nombre+"? No se enviará y no se puede recuperar."))return;await del("cola",id);pinta()}
 async function salir(){const q=await all("cola");if(q.length&&!confirm("Hay "+q.length+" registro(s) sin enviar. Siguen guardados, pero no se enviarán hasta que vuelva a entrar con su clave. ¿Cerrar sesión?"))return;
- await del("meta","s");S=null;$("app").hidden=true;$("login").hidden=false;$("k").value="";$("chip").hidden=true;$("mun").textContent="Padrón de beneficiarios";$("quien").textContent="Captura de beneficiarios";window.scrollTo(0,0)}
+ await del("meta","s");S=null;$("app").hidden=true;$("login").hidden=false;$("k").value="";if(!DEMO&&M){$("gg").href=API+"?a=google&m="+encodeURIComponent(M);$("gg").hidden=false}$("chip").hidden=true;$("mun").textContent="Padrón de beneficiarios";$("quien").textContent="Captura de beneficiarios";window.scrollTo(0,0)}
 window.addEventListener("online",()=>{pinta();sync()});window.addEventListener("offline",pinta);setInterval(()=>{if(S)sync()},60000);
 (async()=>{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
  S=await get("meta","s");
@@ -438,7 +440,7 @@ window.addEventListener("online",()=>{pinta();sync()});window.addEventListener("
    msg(x.error==="enlace"?"Este enlace está incompleto o ya no es válido. Pida a su administrador el enlace de la app.":x.error==="freno"?FRENO:"Este enlace ya no es válido. Pida a su administrador que le mande uno nuevo.","e")
   }catch(e){msg("No se pudo conectar. Intente de nuevo con señal.","e")}
  }
- $("login").hidden=false;
+ $("login").hidden=false;if(!DEMO&&M){$("gg").href=API+"?a=google&m="+encodeURIComponent(M);$("gg").hidden=false}
  /* Nombre del ayuntamiento en la pantalla de entrada */
  if(!DEMO&&navigator.onLine)fetch(API+(M?"?m="+M:"")).then(r=>r.json()).then(x=>{if(x&&x.mun){$("tl").textContent="Padrón de beneficiarios";$("mun").textContent=x.mun;document.title="Padrón · "+x.mun}}).catch(()=>{})})();
 </script></body></html>
