@@ -5,14 +5,14 @@
    Se usa desde admin.js. Expone self.Boveda. */
 (function () {
   'use strict';
-  var K = 'pm_boveda2', VIEJA = 'pm_boveda', LLAVE = null, DATOS = null;
+  var DEMO = !!self.PADRON_DEMO, K = DEMO ? 'pm_demo_boveda2' : 'pm_boveda2', VIEJA = DEMO ? 'pm_demo_boveda' : 'pm_boveda', LLAVE = null, DATOS = null; // la demo no toca la bóveda real
   var enc = new TextEncoder(), dec = new TextDecoder();
   function b64(a) { var s = ''; new Uint8Array(a).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s); }
   function deb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function base() {
     return new Promise(function (ok, no) {
-      var r = indexedDB.open('padron-mando', 1);
+      var r = indexedDB.open(DEMO ? 'padron-mando-demo' : 'padron-mando', 1);
       r.onupgradeneeded = function () { r.result.createObjectStore('llaves'); };
       r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
     });
