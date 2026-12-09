@@ -30,6 +30,7 @@ button.x{background:transparent;color:var(--er);border:1px solid var(--er)}
 button:disabled{opacity:.5}
 .big{min-height:72px;font-size:18px;text-align:left;padding:0 18px}
 .r{display:flex;gap:8px}.r>*{flex:1}
+.r .sel{outline:3px solid var(--ok)}
 .st{font-size:14px;color:var(--mut)}.ok{color:var(--ok)}.er{color:var(--er)}.wn{color:var(--wn)}
 .it{padding:10px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}
 .it button{width:auto;min-height:40px;margin:6px 6px 0 0;padding:0 12px;font-size:14px}
@@ -51,16 +52,41 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <section id="v-ini" hidden>
 <div class="c"><div class="st" id="hola"></div>
 <button class="big" onclick="ir('v-bus')">🔎 Buscar persona y registrar apoyo</button>
+<button class="big s" onclick="ir('v-cum')">🤝 Cumplir una petición de Cumplimos</button>
 <button class="big s" onclick="ir('v-evs')">👥 Entrega en evento o fila</button>
 <button class="big s" onclick="ir('v-lis')">📋 Entrega periódica (lista)</button>
 <button class="big s" onclick="nuevaSolicitud()" id="b-sol">📝 Registrar una solicitud</button>
 <button class="big s" onclick="ir('v-pen')">📤 Mis pendientes <span id="npen"></span></button>
 <button class="big s" onclick="ir('v-adm')" id="b-adm" hidden>⚙️ Programas, eventos y usuarios</button>
-<button class="big s" onclick="ir('v-imp')" id="b-imp" hidden>📥 Importar padrón de un área (Excel o CSV)</button></div>
+<button class="big s" onclick="ir('v-imp')" id="b-imp" hidden>📥 Importar padrón de un área (Excel o CSV)</button>
+<button class="big s" onclick="abreOpinion()">💬 ¿Le sirve esta app? Díganos</button></div>
 <p class="st" style="text-align:center">Todo lo que captura se guarda en este teléfono y se envía solo cuando hay señal.</p>
 </section>
 
 <!-- BUSCAR -->
+<!-- VIENE DE CUMPLIMOS: el folio lo teclea o pega quien captura; las apps no se leen entre sí -->
+<section id="v-cum" hidden><div class="c"><h1>Cumplir una petición</h1>
+<p class="st">Cuando una petición de Cumplimos se cumple entregando un apoyo a una persona, regístrelo aquí con su folio. Así la entrega queda ligada a la petición y no se cuenta dos veces.</p>
+<label for="cum-f">Folio de Cumplimos (ej. PET-0012) o el texto que copió de Cumplimos</label><textarea id="cum-f" rows="2" autocomplete="off"></textarea>
+<div class="st" id="cum-m"></div>
+<button onclick="cumSigue()">Seguir: buscar a la persona</button>
+<button class="s" onclick="volver()">← Volver</button></div></section>
+
+<!-- LISTO: folio de la entrega para Cumplimos -->
+<section id="v-ok" hidden><div class="c"><h1>✓ Entrega guardada</h1><p id="ok-q" style="font-size:18px;font-weight:600"></p>
+<p class="st">Pegue este número en Cumplimos al cerrar la petición <b id="ok-cum"></b>:</p>
+<p style="font-size:22px;font-weight:700;letter-spacing:.5px" id="ok-e"></p>
+<button onclick="copia($('ok-e').textContent, this)">📋 Copiar número de entrega</button>
+<button class="s" onclick="inicio()">Listo</button></div></section>
+
+<!-- ¿LE SIRVE? -->
+<section id="v-opi" hidden><div class="c"><h1>¿Le sirve esta app?</h1>
+<p class="st">Su opinión le llega al equipo que hace la app para mejorarla. No escriba datos de beneficiarios.</p>
+<div class="r"><button class="s" id="op-si" onclick="opElige('si')">👍 Sí</button><button class="s" id="op-mas_o_menos" onclick="opElige('mas_o_menos')">🤔 Más o menos</button><button class="s" id="op-no" onclick="opElige('no')">👎 No</button></div>
+<label for="op-p">¿De qué parte?</label><select id="op-p"><option>Toda la app</option><option>Buscar persona</option><option>Registrar persona nueva</option><option>Registrar apoyo</option><option>Foto y firma</option><option>Evento o fila</option><option>Entrega periódica (lista)</option><option>Petición de Cumplimos</option><option>Importar Excel</option><option>Sin señal / pendientes</option><option>Otra cosa</option></select>
+<label for="op-c">¿Qué le gusta y qué cambiaría? <small>(opcional)</small></label><textarea id="op-c" rows="3" maxlength="1000"></textarea>
+<button onclick="guardaOpinion()">Enviar opinión</button><button class="s" onclick="volver()">← Volver</button></div></section>
+
 <section id="v-bus" hidden><div class="c"><h1>Buscar persona</h1>
 <div id="bev" class="st wn" hidden></div>
 <label for="q">CURP, nombre completo o folio</label><input id="q" autocomplete="off" autocapitalize="characters">
@@ -98,6 +124,7 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <section id="v-ent" hidden><div class="c">
 <div class="pasos"><span id="p1"></span><span id="p2"></span><span id="p3"></span></div>
 <div id="e1"><h1>1. Quién recibe</h1><p id="e-quien" style="font-size:18px;font-weight:600"></p>
+<div class="st" id="e-num"></div><div class="st wn" id="e-cum" hidden></div>
 <label>¿Quién recoge el apoyo?</label>
 <div class="ck"><input type="radio" name="rec" id="rec-b" value="beneficiario" checked onchange="recibe()"><label for="rec-b" style="margin:0;color:var(--ink)">La misma persona</label></div>
 <div class="ck"><input type="radio" name="rec" id="rec-r" value="representante" onchange="recibe()"><label for="rec-r" style="margin:0;color:var(--ink)">Un representante</label></div>
@@ -112,7 +139,7 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <div id="extra"></div>
 <button onclick="paso(3)">Siguiente</button><button class="s" onclick="paso(1)">← Atrás</button></div>
 <div id="e3" hidden><h1>3. Evidencia</h1><div class="st" id="ev-pide"></div>
-<label for="fa">Foto de la entrega</label><input id="fa" type="file" accept="image/*" capture="environment">
+<label for="fa">📷 Foto de la entrega (se abre la cámara)</label><input id="fa" type="file" accept="image/*" capture="environment" onchange="fotoLista()"><img id="fa-v" alt="Foto tomada" hidden style="max-width:100%;max-height:220px;border-radius:8px;margin-top:6px"><div class="st" id="fa-m"></div>
 <label>Firma de quien recibe (con el dedo)</label><canvas id="firma"></canvas>
 <div class="r"><button class="s" onclick="borraFirma()">Borrar firma</button><button class="s" onclick="huella()">No sabe firmar</button></div>
 <label for="papel">Folio de lista o recibo en papel (si firmó en papel)</label><input id="papel" autocomplete="off">
@@ -153,6 +180,7 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <!-- IMPORTAR PADRÓN DE UN ÁREA -->
 <section id="v-imp" hidden><div class="c"><h1>Importar padrón de un área</h1>
 <p class="st">Para juntar en un solo padrón lo que cada área tiene en Excel. El archivo se lee en este aparato; solo se envían los datos que usted elija. Necesita señal.</p>
+<button class="s" onclick="impFormato()">⬇️ Descargar formato vacío para las áreas</button>
 <label for="imp-f">Archivo (.xlsx o .csv)</label><input id="imp-f" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onchange="impArchivo(this)">
 <div id="imp-2" hidden>
 <div id="imp-hb"><label for="imp-h">Hoja</label><select id="imp-h" onchange="impHoja(this.value)"></select></div>

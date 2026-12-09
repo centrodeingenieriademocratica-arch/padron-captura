@@ -205,6 +205,53 @@ const { arrancar } = require('./servidor-local');
     await ctx2.setOffline(false);
   });
 
+  await paso('petición de Cumplimos: folio pegado, entrega ligada y número para cerrar la petición', async () => {
+    const antes = filas('Entregas');
+    await t.evaluate(() => inicio());
+    await t.click('text=Cumplir una petición de Cumplimos');
+    await t.fill('#cum-f', 'nada');
+    await t.click('text=Seguir: buscar a la persona');
+    assert.match(await t.textContent('#cum-m'), /No encontré el folio/);
+    await t.fill('#cum-f', 'Cumplimos PET-0012 · Ana Gómez');
+    await t.click('text=Seguir: buscar a la persona');
+    await t.waitForSelector('#res .it');
+    assert.match(await t.textContent('#bev'), /PET-0012/);
+    await t.click('#res .it >> nth=0 >> text=Registrar apoyo');
+    assert.match(await t.textContent('#e-cum'), /PET-0012/);
+    assert.match(await t.textContent('#e-num'), /Nº de padrón/);
+    await t.click('#e1 >> text=Siguiente');
+    if (!(await t.inputValue('#prog'))) await t.selectOption('#prog', { index: 1 });
+    await t.click('#e2 >> text=Siguiente');
+    await t.fill('#papel', 'LP-11');
+    await t.click('#b-ent');
+    await t.waitForSelector('#v-ok:not([hidden])');
+    const folio = (await t.textContent('#ok-e')).trim();
+    assert.match(folio, /^E-/);
+    await hasta(() => filas('Entregas') === antes + 1);
+    const e = hoja('Entregas').find(f => f[col('Entregas', 'id')] === folio);
+    assert.ok(e, 'no llegó la entrega ' + folio);
+    assert.strictEqual(e[col('Entregas', 'origen')], 'Cumplimos PET-0012');
+    await t.click('#v-ok >> text=Listo');
+    await t.waitForSelector('#v-ini:not([hidden])');
+    await t.click('text=Buscar persona y registrar apoyo');
+    assert.ok(await t.isHidden('#bev'), 'el folio no debe quedarse para la siguiente entrega');
+    await t.evaluate(() => inicio());
+  });
+
+  await paso('«¿Le sirve esta app?»: la opinión llega a la hoja Opiniones', async () => {
+    await t.click('text=¿Le sirve esta app?');
+    await t.click('text=Enviar opinión');
+    await t.click('#op-mas_o_menos');
+    await t.selectOption('#op-p', 'Registrar apoyo');
+    await t.fill('#op-c', 'Me gustaría buscar por teléfono');
+    await t.click('text=Enviar opinión');
+    await t.waitForSelector('#v-ini:not([hidden])');
+    await hasta(() => S.hojas.Opiniones && filas('Opiniones') === 1);
+    const o = hoja('Opiniones')[1];
+    assert.strictEqual(o[col('Opiniones', 'sirve')], 'mas_o_menos');
+    assert.strictEqual(o[col('Opiniones', 'parte')], 'Registrar apoyo');
+  });
+
   await paso('el administrador da de baja al capturista y su enlace deja de servir', async () => {
     await pg.click('text=Ver usuarios');
     await pg.waitForSelector('#us-l .x');
