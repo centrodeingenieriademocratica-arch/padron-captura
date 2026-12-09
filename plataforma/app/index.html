@@ -55,7 +55,8 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <button class="big s" onclick="ir('v-lis')">📋 Entrega periódica (lista)</button>
 <button class="big s" onclick="nuevaSolicitud()" id="b-sol">📝 Registrar una solicitud</button>
 <button class="big s" onclick="ir('v-pen')">📤 Mis pendientes <span id="npen"></span></button>
-<button class="big s" onclick="ir('v-adm')" id="b-adm" hidden>⚙️ Programas, eventos y usuarios</button></div>
+<button class="big s" onclick="ir('v-adm')" id="b-adm" hidden>⚙️ Programas, eventos y usuarios</button>
+<button class="big s" onclick="ir('v-imp')" id="b-imp" hidden>📥 Importar padrón de un área (Excel o CSV)</button></div>
 <p class="st" style="text-align:center">Todo lo que captura se guarda en este teléfono y se envía solo cuando hay señal.</p>
 </section>
 
@@ -149,6 +150,21 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <button class="s" onclick="volver()">← Volver</button></div>
 <div class="c"><h2>Enviado hoy desde este teléfono</h2><div id="hechos"></div></div></section>
 
+<!-- IMPORTAR PADRÓN DE UN ÁREA -->
+<section id="v-imp" hidden><div class="c"><h1>Importar padrón de un área</h1>
+<p class="st">Para juntar en un solo padrón lo que cada área tiene en Excel. El archivo se lee en este aparato; solo se envían los datos que usted elija. Necesita señal.</p>
+<label for="imp-f">Archivo (.xlsx o .csv)</label><input id="imp-f" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onchange="impArchivo(this)">
+<div id="imp-2" hidden>
+<div id="imp-hb"><label for="imp-h">Hoja</label><select id="imp-h" onchange="impHoja(this.value)"></select></div>
+<label for="imp-t">Fila donde están los títulos de las columnas</label><input id="imp-t" type="number" min="1" inputmode="numeric" onchange="impTitulos()">
+<label for="imp-a">Área a la que pertenece este padrón</label><select id="imp-a" onchange="impProgramas();impRevisa()"></select>
+<label for="imp-p">Apoyo que recibieron (para registrar la entrega)</label><select id="imp-p" onchange="impRevisa()"></select>
+<h2 style="margin-top:14px">¿Qué columna es cada dato?</h2><p class="st">Ya se propuso lo que se reconoció. Corrija si hace falta. Lo que quede en «no viene» no se guarda.</p>
+<div id="imp-m"></div></div></div>
+<div class="c" id="imp-3v"><div id="imp-v" class="st">Elija el archivo del área.</div>
+<button id="imp-go" onclick="impEnviar()" disabled>Importar</button><div id="imp-r"></div></div>
+<button class="s" onclick="volver()">← Volver</button></section>
+
 <!-- ADMINISTRACIÓN -->
 <section id="v-adm" hidden>
 <div class="c"><h1>Nuevo programa o apoyo</h1><p class="st">Es la plantilla: después quien captura solo lo elige.</p>
@@ -184,4 +200,5 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <div id="m"></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="importar.js"></script>
 </body></html>

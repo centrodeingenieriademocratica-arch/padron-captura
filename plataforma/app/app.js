@@ -80,7 +80,7 @@ function mostrar() {
   $('sub').textContent = S.usuario.nombre + (S.usuario.areas.length ? ' · ' + S.usuario.areas.join(', ') : '');
   $('hola').textContent = DEMO ? 'MUESTRA: no hay servidor configurado; nada se envía.' : S.usuario.soloLectura ? 'Solo para mirar: así ve la app este rol. Nada se guarda.' : 'Hola, ' + S.usuario.nombre + '.';
   const gest = ['admin', 'responsable'].indexOf(S.usuario.rol) >= 0;
-  $('b-adm').hidden = !gest; $('adm-u').hidden = S.usuario.rol !== 'admin';
+  $('b-adm').hidden = !gest; $('adm-u').hidden = S.usuario.rol !== 'admin'; $('b-imp').hidden = !gest;
   $('b-sol').hidden = S.usuario.rol === 'consulta';
   const C = S.catalogos || {};
   $('dl-loc').innerHTML = (C.localidad || []).map(l => '<option value="' + esc(l) + '">').join('');
