@@ -271,7 +271,7 @@ async function impEnviar() {
 }
 function impReporte() {
   const R = IMP.resultado; if (!R) return;
-  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const q = v => { let t = String(v == null ? '' : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }; /* que Excel no lo tome como fórmula */
   const t = [['fila', 'nombre', 'curp', 'id_en_padron', 'resultado', 'avisos']].concat(R.filas).map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + t], { type: 'text/csv;charset=utf-8' }));
