@@ -278,3 +278,12 @@ function impReporte() {
   a.download = 'reporte-importacion-' + IMP.nombre.replace(/\.[^.]+$/, '') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
 }
+
+/* Formato vacío para que cada área llene su padrón ya ordenado: los títulos los reconoce la app sola al importar. */
+function impFormato() {
+  const t = ['CURP', 'Nombre completo', 'Fecha de nacimiento', 'Sexo', 'Teléfono', 'Localidad', 'Colonia', 'Dirección', 'Código postal',
+    'Grupo', 'Programa', 'Fecha de entrega', 'Cantidad', 'Monto'];
+  const csv = '\ufeff' + [t].map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n') + '\r\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'Formato padrón de área.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}

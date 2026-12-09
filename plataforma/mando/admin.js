@@ -179,7 +179,8 @@ function tarjeta(m) {
   if (!c.length) c.push(['v', 'Todo al día']);
   t += c.map(function (x) { return '<span class="chip ' + x[0] + '">' + esc(x[1]) + '</span>'; }).join('') + '</div>';
   if (r.atencion && r.atencion.length) t += '<p class="peq ra">Requiere atención</p><ul>' + r.atencion.slice(0, 3).map(function (a) { return '<li>' + esc(a.texto) + '</li>'; }).join('') + '</ul>';
-  var ec = estadoCargador(r);
+  var ec = estadoCargador(r), op = r.opiniones;
+  if (op && (op.si || op.mas_o_menos || op.no)) t += '<p class="pie">¿Les sirve la app? 👍 ' + (+op.si || 0) + ' sí · 🤔 ' + (+op.mas_o_menos || 0) + ' más o menos · 👎 ' + (+op.no || 0) + ' no</p>';
   return t + '<p class="pie">' + plural(r.beneficiarios || 0, 'beneficiario') + ' · ' + plural(r.entregas_mes || 0, 'entrega') + ' este mes · ' + plural(r.solicitudes_abiertas || 0, 'solicitud abierta', 'solicitudes abiertas') + ' · ' + plural(r.usuarios || 0, 'usuario') + '</p><p class="pie ' + (ec.mal ? 'cg-mal' : 'cg-ok') + '">' + (ec.mal ? '⚠️ ' : '✓ ') + esc(ec.t) + '</p></a>';
 }
 ACC.actualizar = function () { R = {}; inicio(); };

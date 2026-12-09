@@ -15,7 +15,7 @@ const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 const TIPOS = { persona: 'Persona', hogar: 'Hogar o familia', grupo: 'Grupo u organización', institucion: 'Institución (escuela, centro de salud…)', territorio: 'Calle, colonia o localidad (obra)', unidad_productiva: 'Parcela, animal o unidad productiva' };
 const ERR = { datos: 'Datos incompletos o no válidos', permiso: 'Ese apoyo es de otra área', accion: 'Acción no reconocida' };
 
-let TOKEN = '', S = null, SEL = null, MODO_EV = null, G = {}, HUELLA = false, FIRMADO = false, PILA = [], ocupado = false;
+let CUM = '', OPI = '', TOKEN = '', S = null, SEL = null, MODO_EV = null, G = {}, HUELLA = false, FIRMADO = false, PILA = [], ocupado = false;
 
 /* ---------- Almacén del teléfono ---------- */
 const DB = new Promise((ok, er) => {
@@ -54,14 +54,16 @@ function ir(v, sinPila) {
   const act = document.querySelector('main>section:not([hidden])');
   if (act && !sinPila && act.id !== v) PILA.push(act.id);
   document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== v);
+  if (v === 'v-ini' || v === 'v-evs' || v === 'v-lis') CUM = '';
   window.scrollTo(0, 0);
   if (v === 'v-pen') pintaPendientes();
   if (v === 'v-evs') pintaEventos();
   if (v === 'v-lis') pintaListaProgs();
-  if (v === 'v-bus') { $('bev').hidden = !MODO_EV; if (MODO_EV) $('bev').innerHTML = 'Evento: <b>' + esc(MODO_EV.nombre) + '</b> · <a href="#" onclick="saleEvento();return false">salir del evento</a>'; setTimeout(() => $('q').focus(), 50); }
+  if (v === 'v-bus') { $('bev').hidden = !MODO_EV && !CUM; if (MODO_EV) $('bev').innerHTML = 'Evento: <b>' + esc(MODO_EV.nombre) + '</b> · <a href="#" onclick="saleEvento();return false">salir del evento</a>';
+    else if (CUM) $('bev').innerHTML = 'Petición de Cumplimos: <b>' + esc(CUM) + '</b> · <a href="#" onclick="cumSale();return false">quitar</a>'; setTimeout(() => $('q').focus(), 50); }
 }
 function volver() { const v = PILA.pop(); ir(v && v !== 'v-ent' && v !== 'v-alta' ? v : 'v-ini', true); }
-function inicio() { PILA = []; ir(MODO_EV ? 'v-bus' : 'v-ini', true); }
+function inicio() { CUM = ''; PILA = []; ir(MODO_EV ? 'v-bus' : 'v-ini', true); }
 
 async function entrar() {
   try {
@@ -173,6 +175,9 @@ async function guardaAlta(solo) {
 function programasMios() { return (S.programas || []).filter(p => S.usuario.rol === 'admin' || S.usuario.areas.indexOf(p.area) >= 0); }
 function entrega(id, nombre) {
   SEL = { id, nombre }; $('e-quien').textContent = nombre;
+  $('e-num').innerHTML = 'Nº de padrón: <b>' + esc(id) + '</b> · <a href="#" onclick="copia(\'' + esc(id) + '\', this);return false">copiar</a> <small>(es el «Número de beneficiario» en Reportes de entrega)</small>';
+  $('e-cum').hidden = !CUM; $('e-cum').textContent = CUM ? 'Cumple la petición ' + CUM + ' de Cumplimos.' : '';
+  $('fa-v').hidden = true; $('fa-m').textContent = '';
   $('rec-b').checked = true; recibe(); $('rep').value = ''; $('cant').value = 1; $('mon').value = ''; $('fa').value = ''; $('papel').value = '';
   const ps = programasMios();
   $('prog').innerHTML = '<option value="">Elija el apoyo</option>' + ps.map(p => '<option value="' + esc(p.id) + '">' + esc(p.nombre) + ' · ' + esc(p.area) + '</option>').join('');
@@ -220,11 +225,49 @@ async function guardaEntrega() {
   const extra = {}; document.querySelectorAll('#extra input').forEach(i => { if (i.value.trim()) extra[i.dataset.k] = i.value.trim(); });
   const g = G.ent, d = { id: rid('E'), beneficiario_id: SEL.id, programa_id: p.id, evento_id: MODO_EV ? MODO_EV.id : '', fecha: $('fec').value || hoy(),
     cantidad: +$('cant').value, monto: $('mon').value === '' ? '' : +$('mon').value, recibio: $('rec-r').checked ? 'representante' : 'beneficiario',
-    representante: $('rep').value.trim(), evidencia: evid, lat: g ? g.lat : '', lng: g ? g.lng : '', datos_extra: Object.keys(extra).length ? extra : '' };
+    representante: $('rep').value.trim(), evidencia: evid, lat: g ? g.lat : '', lng: g ? g.lng : '', datos_extra: Object.keys(extra).length ? extra : '', origen: CUM };
   $('b-ent').disabled = true;
-  try { await encola('entrega', d, p.nombre + ' → ' + SEL.nombre); msg('Entrega guardada: ' + SEL.nombre + '.'); SEL = null; $('q').value = ''; $('res').innerHTML = ''; PILA = []; ir(MODO_EV ? 'v-bus' : 'v-ini', true); }
+  try { await encola('entrega', d, p.nombre + ' → ' + SEL.nombre);
+    if (CUM) { $('ok-q').textContent = p.nombre + ' → ' + SEL.nombre; $('ok-cum').textContent = CUM; $('ok-e').textContent = d.id; SEL = null; CUM = ''; $('q').value = ''; $('res').innerHTML = ''; PILA = []; return ir('v-ok', true); }
+    msg('Entrega guardada: ' + SEL.nombre + '.'); SEL = null; $('q').value = ''; $('res').innerHTML = ''; PILA = []; ir(MODO_EV ? 'v-bus' : 'v-ini', true); }
   catch (e) { if (e.message !== 'solo_lectura') msg('No se pudo guardar en el teléfono. Libere espacio e intente de nuevo.', 'e'); }
   finally { $('b-ent').disabled = false; }
+}
+
+/* Foto en el momento: se ve en pantalla y, si aún no hay ubicación, se toma sola. */
+function fotoLista() {
+  const f = $('fa').files[0], v = $('fa-v');
+  if (!f) { v.hidden = true; $('fa-m').textContent = ''; return; }
+  v.src = URL.createObjectURL(f); v.hidden = false;
+  $('fa-m').textContent = 'Foto tomada a las ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) + '.';
+  if (!G.ent && !(MODO_EV && MODO_EV.lugar)) gps('ent');
+}
+function copia(t, b) {
+  const ok = () => { if (b) b.textContent = '✓ Copiado'; msg('Copiado: ' + t); };
+  try { navigator.clipboard.writeText(t).then(ok, () => prompt('Copie este número:', t)); } catch (e) { prompt('Copie este número:', t); }
+}
+
+/* ---------- Cumplimos: la petición se cumple con una entrega ---------- */
+const folioCum = x => { const m = String(x || '').toUpperCase().match(/\b([A-Z]{2,4})[\s-]?(\d{1,6})\b/); return m ? m[1] + '-' + m[2] : ''; };
+function cumSigue() {
+  const t = $('cum-f').value.trim(), f = folioCum(t);
+  if (!f) { $('cum-m').textContent = 'No encontré el folio. Escríbalo como aparece en Cumplimos, por ejemplo PET-0012.'; return; }
+  CUM = f; MODO_EV = null; $('cum-f').value = ''; $('cum-m').textContent = '';
+  /* Si pegó «PET-0012 · Nombre…», el nombre pasa a la búsqueda. */
+  const resto = t.replace(/cumplimos/ig, '').replace(/\b[A-Za-z]{2,4}[\s-]?\d{1,6}\b/, '').replace(/[·|:,;]/g, ' ').replace(/\s+/g, ' ').trim();
+  $('q').value = resto.length >= 5 ? resto : ''; $('res').innerHTML = ''; ir('v-bus');
+  if ($('q').value) buscar();
+}
+function cumSale() { CUM = ''; ir('v-bus', true); }
+
+/* ---------- ¿Le sirve esta app? ---------- */
+function abreOpinion() { OPI = ''; ['si', 'mas_o_menos', 'no'].forEach(k => $('op-' + k).className = 's'); $('op-c').value = ''; $('op-p').selectedIndex = 0; ir('v-opi'); }
+function opElige(k) { OPI = k; ['si', 'mas_o_menos', 'no'].forEach(x => $('op-' + x).className = x === k ? 's sel' : 's'); }
+async function guardaOpinion() {
+  if (!OPI) return msg('Toque 👍 Sí, 🤔 Más o menos o 👎 No.', 'e');
+  try { await encola('opinion', { id: rid('O'), sirve: OPI, parte: $('op-p').value, comentario: $('op-c').value.trim() }, 'Opinión: ' + $('op-' + OPI).textContent);
+    msg('Gracias. Su opinión se envía con la señal.'); inicio(); }
+  catch (e) { if (e.message !== 'solo_lectura') msg('No se pudo guardar en el teléfono.', 'e'); }
 }
 
 /* ---------- Ubicación ---------- */

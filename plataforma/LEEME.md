@@ -48,6 +48,15 @@ Reglas:
 - Cada fila lleva un id fijo sacado del archivo: volver a importar el mismo archivo, o reintentar si se cortó la señal, no duplica nada. Si el archivo se edita y se importa otra vez, las personas con CURP no se duplican; las sin CURP caen en «Revisar».
 - Se envía en partes de 40 filas. Mientras se importa, los celulares que envían en ese momento esperan unos segundos y reintentan solos.
 
+## Vínculo con Cumplimos y Reportes de entrega (F1.11)
+
+Ninguna app lee a otra (estándar del Arquitecto, sección 7): el vínculo es un folio que teclea o pega quien captura.
+
+- **Cumplimos → Padrón**: «🤝 Cumplir una petición de Cumplimos». Se escribe el folio (PET-0012) o se pega el texto con el folio; la entrega guarda `origen` = «Cumplimos PET-0012» y al final la app da el número de entrega para cerrar la petición en Cumplimos.
+- **Padrón → Reportes de entrega**: el paso 1 de la entrega muestra el «Nº de padrón» con botón copiar; en Reportes va en «Número de beneficiario».
+- **¿Le sirve esta app?**: 👍 / 🤔 / 👎, parte y comentario, en la pestaña `Opiniones`; Padrón · Mando muestra el conteo.
+- Análisis de quién tiene beneficiarios en un municipio: `docs/analisis-beneficiarios-municipio.md`.
+
 ## Modelo de datos (una pestaña por tabla)
 
 | Pestaña | Para qué |
@@ -65,6 +74,7 @@ Reglas:
 | Alias | Cuando dos teléfonos dieron de alta a la misma persona (mismo CURP) |
 | Operaciones | Cada envío del teléfono, para no duplicar si llega dos veces |
 | Bitacora | Quién hizo qué, cuándo, valor anterior y motivo. Nada se borra |
+| Opiniones | «¿Le sirve esta app?»: sí, más o menos o no, parte y comentario (sin datos de beneficiarios) |
 
 ## Reglas que ya cumple el servidor
 
@@ -77,4 +87,4 @@ Reglas:
 - Los casos confidenciales solo los encuentra su área.
 - Las correcciones directas son del administrador o del responsable del área, con motivo. Quien captura pide la corrección.
 
-Estado: probado solo en el simulador (35 pruebas del servidor, 15 de la app y 10 del simulacro de importación). **No probado en Google real ni en un teléfono real.**
+Estado: probado solo en el simulador (37 pruebas del servidor, 17 de la app y 10 del simulacro de importación). **No probado en Google real ni en un teléfono real.**

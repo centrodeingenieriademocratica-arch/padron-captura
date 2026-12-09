@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.10'; /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
+const VERSION = 'F1.11'; /* F1.11 (9-dic-2026): folio de Cumplimos en la entrega (origen) y opiniones de quien usa la app («¿Le sirve?»). */ /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -25,12 +25,14 @@ const HOJAS = {
   Integrantes: ['id', 'grupo_id', 'persona_id', 'rol', 'alta_por', 'alta_ts'],
   Eventos: ['id', 'nombre', 'programa_id', 'area', 'fecha', 'lugar', 'lat', 'lng', 'localidad', 'estado', 'creado_por', 'creado'],
   Entregas: ['id', 'beneficiario_id', 'programa_id', 'evento_id', 'solicitud_id', 'lote_id', 'fecha', 'periodo', 'cantidad',
-    'unidad', 'monto', 'recibio', 'representante', 'evidencia', 'lat', 'lng', 'area', 'capturista', 'estado', 'alerta', 'ts', 'datos_extra', 'fuente'],
+    'unidad', 'monto', 'recibio', 'representante', 'evidencia', 'lat', 'lng', 'area', 'capturista', 'estado', 'alerta', 'ts', 'datos_extra', 'fuente', 'origen'],
   Solicitudes: ['id', 'beneficiario_id', 'programa_id', 'area', 'fecha', 'descripcion', 'estatus', 'actualizado', 'capturista'],
   Lotes: ['id', 'programa_id', 'descripcion', 'cantidad', 'unidad', 'fecha', 'proveedor', 'factura', 'fuente_recurso', 'creado_por', 'creado'],
   Alias: ['id_telefono', 'id_real', 'ts'],
   Operaciones: ['op_id', 'ts', 'usuario', 'tipo', 'resultado'],
-  Bitacora: ['ts', 'usuario', 'accion', 'hoja', 'registro', 'campo', 'antes', 'despues', 'motivo']
+  Bitacora: ['ts', 'usuario', 'accion', 'hoja', 'registro', 'campo', 'antes', 'despues', 'motivo'],
+  /* «¿Le sirve esta app?»: lo que opina quien la usa. No lleva datos de beneficiarios. */
+  Opiniones: ['id', 'ts', 'usuario', 'rol', 'sirve', 'parte', 'comentario']
 };
 
 /* ---------- Catálogos base (cada ayuntamiento agrega o desactiva en la pestaña Catalogos) ---------- */
@@ -432,12 +434,14 @@ function operacion_(u, tipo, d) {
     beneficiario: ['admin', 'responsable', 'capturista'], entrega: ['admin', 'responsable', 'capturista'],
     solicitud: ['admin', 'responsable', 'capturista'], integrante: ['admin', 'responsable', 'capturista'],
     correccion: ['admin', 'responsable', 'capturista'], evento: ['admin', 'responsable'], lote: ['admin', 'responsable'],
-    programa: ['admin', 'responsable'], editar: ['admin', 'responsable'], ausencia: ['admin', 'responsable', 'capturista']
+    programa: ['admin', 'responsable'], editar: ['admin', 'responsable'], ausencia: ['admin', 'responsable', 'capturista'],
+    opinion: ['admin', 'responsable', 'capturista', 'consulta']
   };
   if (!puede[tipo]) return { ok: false, error: 'accion' };
   if (puede[tipo].indexOf(u.rol) < 0) return { ok: false, error: 'permiso' };
   return ({ beneficiario: opBeneficiario_, entrega: opEntrega_, solicitud: opSolicitud_, integrante: opIntegrante_,
-    correccion: opCorreccion_, evento: opEvento_, lote: opLote_, programa: opPrograma_, editar: opEditar_, ausencia: opAusencia_ })[tipo](u, d);
+    correccion: opCorreccion_, evento: opEvento_, lote: opLote_, programa: opPrograma_, editar: opEditar_, ausencia: opAusencia_,
+    opinion: opOpinion_ })[tipo](u, d);
 }
 /* En la lista de un programa periódico, la persona no se presentó: no es entrega; queda en la bitácora con su periodo. */
 function opAusencia_(u, d) {
@@ -556,6 +560,8 @@ function opEntrega_(u, d) {
     .reduce((s, x) => s + Number(x.o.cantidad || 0), 0);
   /* Una entrega importada de un padrón viejo ya ocurrió: no se descuenta de los lotes de hoy. */
   const fuente = txt_(d.fuente, 200) || 'Captura en app', importada = /^Importado/.test(fuente);
+  /* Entrega que cumple una petición de Cumplimos: se guarda su folio (lo teclea o pega quien captura; las apps no se leen entre sí). */
+  const origen = folioCumplimos_(d.origen);
   let loteId = txt_(d.lote_id, 40).toUpperCase();
   if (importada) loteId = '';
   else if (loteId) {
@@ -580,14 +586,29 @@ function opEntrega_(u, d) {
     lote_id: loteId, fecha, periodo: per, cantidad, unidad: p.o.unidad, monto, recibio: d.recibio === 'representante' ? 'representante' : 'beneficiario',
     representante: d.recibio === 'representante' ? txt_(d.representante, 150) : '', evidencia: importada ? 'archivo:' + fuente : fotos.map(f => f.tipo + ':' + f.ref).join(';'),
     lat: punto ? la : (ev ? ev.o.lat : ''), lng: punto ? lo : (ev ? ev.o.lng : ''), area: p.o.area, capturista: u.id, estado,
-    alerta: alertas.join(';'), ts: new Date(), datos_extra: d.datos_extra ? JSON.stringify(d.datos_extra).slice(0, 2000) : '', fuente
+    alerta: alertas.join(';'), ts: new Date(), datos_extra: d.datos_extra ? JSON.stringify(d.datos_extra).slice(0, 2000) : '', fuente,
+    origen: origen ? 'Cumplimos ' + origen : ''
   });
   if (String(p.o.confidencial).toUpperCase() === 'SI' && String(b.o.confidencial).toUpperCase() !== 'SI') {
     cambia_('Beneficiarios', b.fila, 'confidencial', 'SI');
     if (!b.o.area_alta) cambia_('Beneficiarios', b.fila, 'area_alta', p.o.area);
   }
   bitacora_(u, 'alta', 'Entregas', id, 'estado', '', estado);
-  return { ok: true, id, estado, alertas };
+  return { ok: true, id, estado, alertas, origen: origen ? 'Cumplimos ' + origen : '' };
+}
+/* Folio de Cumplimos: 2 a 4 letras, guion y número (PET-0001, COM-12). Acepta «pet 12» o el texto que se pegue con el folio dentro. */
+function folioCumplimos_(x) {
+  const m = String(x == null ? '' : x).toUpperCase().match(/\b([A-Z]{2,4})[\s-]?(\d{1,6})\b/);
+  return m ? m[1] + '-' + m[2] : '';
+}
+/* Opinión de quien usa la app: sí le sirve, más o menos o no, de qué parte y qué cambiaría. Una por envío; reenviar no duplica. */
+const SIRVE_ = ['si', 'mas_o_menos', 'no'];
+function opOpinion_(u, d) {
+  const id = txt_(d.id, 40).toUpperCase();
+  if (!ID_RE.test(id) || SIRVE_.indexOf(d.sirve) < 0) return { ok: false, error: 'datos' };
+  if (uno_('Opiniones', 'id', id)) return { ok: true, id };
+  agrega_('Opiniones', { id, ts: new Date(), usuario: u.id, rol: u.rol, sirve: d.sirve, parte: txt_(d.parte, 60), comentario: txt_(d.comentario, 1000) });
+  return { ok: true, id };
 }
 /* Fotos, firma, lista o recibo: se guardan comprimidas en la carpeta privada del ayuntamiento. */
 function guardaEvidencia_(id, ev) {
@@ -746,6 +767,7 @@ function resumenMunicipio_(d) {
   const cerradas = ['Entregada', 'Rechazada', 'Cancelada'];
   const sol = filas_('Solicitudes').filter(x => cerradas.indexOf(String(x.estatus)) < 0);
   const evs = filas_('Eventos').filter(x => x.estado !== 'Cerrado');
+  const opi = filas_('Opiniones'), cuenta = v => opi.filter(x => x.sirve === v).length;
   return { ok: true, version: VERSION, municipio: config_('MUNICIPIO'), dias,
     beneficiarios: ben.length, provisionales: ben.filter(b => b.estado === 'Provisional').length,
     beneficiarios_revisar: ben.filter(b => b.estado === 'Revisar').length,
@@ -754,7 +776,9 @@ function resumenMunicipio_(d) {
     entregas_alerta: ent.filter(e => String(e.alerta)).length,
     solicitudes_abiertas: sol.length, solicitudes_vencidas: sol.filter(x => fecha_(x.fecha) && fecha_(x.fecha) < limite).length,
     eventos_vencidos: evs.filter(x => fecha_(x.fecha) && fecha_(x.fecha) < hoy).length,
-    usuarios: filas_('Usuarios').filter(x => String(x.activo).toUpperCase() === 'SI').length };
+    usuarios: filas_('Usuarios').filter(x => String(x.activo).toUpperCase() === 'SI').length,
+    entregas_cumplimos: ent.filter(e => String(e.origen || '')).length,
+    opiniones: { si: cuenta('si'), mas_o_menos: cuenta('mas_o_menos'), no: cuenta('no') } };
 }
 /* Borra las copias guardadas para que el servidor y la app se tomen de la versión maestra en este momento. */
 function actualizar_() {
