@@ -57,6 +57,16 @@ Ninguna app lee a otra (estándar del Arquitecto, sección 7): el vínculo es un
 - **¿Le sirve esta app?**: 👍 / 🤔 / 👎, parte y comentario, en la pestaña `Opiniones`; Padrón · Mando muestra el conteo.
 - Análisis de quién tiene beneficiarios en un municipio: `docs/analisis-beneficiarios-municipio.md`.
 
+## Asistente de Telegram del CID (F1.12)
+
+Ficha aprobada por Javier el 29-dic-2026 (Drive: «02 · Padrón / Documentos / 01 Planes y propuestas»). Formato común del asistente: POST `{version:1, servicio:'padron', accion: pedido|cambio|estado, folio, pedido, datos, cliente:{telegram,...}, clave}`; contesta `{estado: recibido|listo|falta|repetido|rechazado, mensaje, falta, enlace, motivo}`.
+
+- **Apagada** hasta que Javier pone la clave: menú *Padrón → 4. Clave del asistente de Telegram* (mínimo 12 caracteres; solo se guarda su huella; `APAGAR` la apaga). Clave equivocada 5 veces: pausa de 15 minutos.
+- **Quién pide**: el enlace operativo liga su Telegram con un código de 6 números que saca en la app (Administración → «Ligar con Telegram»; 15 minutos, una vez). Pide con el rol que ya tiene; el chat no da más permisos. Al darlo de baja, su Telegram deja de servir.
+- **Pedidos**: `alta_capturista`, `baja_capturista`, `resumen` (solo números), `formato`, `alta_apoyo`, `alta_evento` (administrador; formato también responsable). `informes` y `falla` se rechazan con motivo para que el asistente los pase a Javier.
+- Nunca entran ni salen datos de beneficiarios; si un mensaje de salida trajera una CURP o un teléfono, no se manda. El folio no se repite (pestaña Operaciones, sin enlaces). Todo queda en Bitacora.
+- Pruebas: `node plataforma/pruebas/telegram.test.js` (datos inventados).
+
 ## Modelo de datos (una pestaña por tabla)
 
 | Pestaña | Para qué |
