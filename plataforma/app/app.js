@@ -46,6 +46,7 @@ function demo(b) {
   if (b.a === 'buscar') return { ok: true, resultados: norm(b.q).indexOf('ana') >= 0 ? [{ id: 'B-DEMO1', nombre: 'Ana Gómez Martínez', localidad: 'Centro', tipo: 'persona' }] : [] };
   if (b.a === 'lista') return { ok: true, programa_id: b.programa_id, periodo: hoy().slice(0, 4) + '-B' + Math.ceil(+hoy().slice(5, 7) / 2), beneficiarios: [{ id: 'B-DEMO1', nombre: 'Ana Gómez Martínez', localidad: 'Centro', tipo: 'persona' }, { id: 'B-DEMO2', nombre: 'Rosa Luna', localidad: 'San Juan', tipo: 'persona', ya: true }] };
   if (b.a === 'sync') return { ok: true, resultados: b.ops.map(o => ({ op_id: o.op_id, ok: true, id: o.datos.id })) };
+  if (b.a === 'codigoTelegram') return { ok: true, codigo: '123456', minutos: 15 };
   return { ok: false, error: 'accion' };
 }
 
@@ -464,6 +465,14 @@ async function creaUsuario() {
   try { const x = await post({ a: 'crearUsuario', nombre: n, rol, areas });
     $('us-out').innerHTML = x.ok ? tarjetaEnlace(n, x.enlace) : 'No se pudo crear.';
     if (x.ok) { $('us-n').value = ''; document.querySelectorAll('#us-a input').forEach(i => i.checked = false); } } catch (e) { msg('No se pudo conectar.', 'e'); }
+}
+/* Ligar con Telegram (F1.12): código de 6 números para el asistente del CID. Quien lo manda pide con su mismo rol. */
+async function codigoTelegram() {
+  if (soloMirar()) return;
+  if (!navigator.onLine && !DEMO) return msg('Ligar con Telegram necesita señal.', 'w');
+  try { const x = await post({ a: 'codigoTelegram' });
+    $('tg-out').innerHTML = x.ok ? '<div class="tgc">' + esc(x.codigo) + '</div><div class="st">Mándeselo al asistente del Centro en Telegram. Sirve una vez y vence en ' + esc(x.minutos) + ' minutos. Desde ese Telegram podrá pedir lo mismo que puede hacer aquí, ni más ni menos.</div>' : 'No se pudo sacar el código.';
+  } catch (e) { msg('No se pudo conectar.', 'e'); }
 }
 /* El enlace nuevo, con botones para mandarlo por WhatsApp o copiarlo. Se muestra una sola vez. */
 function tarjetaEnlace(n, enlace) {

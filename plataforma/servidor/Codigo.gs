@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.11'; /* F1.11 (9-dic-2026): folio de Cumplimos en la entrega (origen) y opiniones de quien usa la app («¿Le sirve?»). */ /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
+const VERSION = 'F1.12'; /* F1.12 (29-dic-2026): entrada del asistente de Telegram del CID (formato común), apagada hasta la clave. */ /* F1.11 (9-dic-2026): folio de Cumplimos en la entrega (origen) y opiniones de quien usa la app («¿Le sirve?»). */ /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -182,6 +182,7 @@ function onOpen() {
     .addItem('1. Configurar este ayuntamiento', 'configurar')
     .addItem('2. Nuevo enlace de administrador', 'enlaceAdmin')
     .addItem('3. Actualizar la app ahora', 'actualizarApp')
+    .addItem('4. Clave del asistente de Telegram', 'claveTelegram')
     .addToUi();
 }
 function configurar() {
@@ -266,6 +267,7 @@ function api(d) {
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d && !d.token && d.servicio !== undefined) return json_(telegram_(d)); /* asistente de Telegram del CID (F1.12) */
     if (d && !d.token && (d.clave !== undefined || d.a === 'fijarClave')) return json_(mando_(d)); /* app de mando del CID */
     return json_(api(d));
   } catch (err) { return json_({ ok: false, error: 'servidor' }); }
@@ -320,7 +322,7 @@ function leeCopia_() {
 /* Menú: borra la copia guardada para que la app se tome de nuevo de GitHub en este momento. */
 function actualizarApp() { CacheService.getScriptCache().remove('app_html'); SpreadsheetApp.getUi().alert('Listo. La próxima vez que alguien abra la app tendrá la versión más reciente.'); }
 /* «Ver como» de la app de mando: el usuario de solo lectura mira todo lo de su rol, pero no guarda ni cambia nada. */
-const ESCRIBE_ = ['sync', 'crearUsuario', 'bajaUsuario', 'actualizar'];
+const ESCRIBE_ = ['sync', 'crearUsuario', 'bajaUsuario', 'actualizar', 'codigoTelegram'];
 function atiende_(u, d) {
   if (u.soloLectura && ESCRIBE_.indexOf(d.a) >= 0) return { ok: false, error: 'solo_lectura' };
   switch (d.a) {
@@ -333,6 +335,7 @@ function atiende_(u, d) {
     case 'bajaUsuario': return bajaUsuario_(u, d);
     case 'resumen': return esAdmin_(u) ? resumenMunicipio_(d) : { ok: false, error: 'permiso' };
     case 'actualizar': return esAdmin_(u) ? actualizar_() : { ok: false, error: 'permiso' };
+    case 'codigoTelegram': return codigoTelegram_(u);
     default: return { ok: false, error: 'accion' };
   }
 }
@@ -1003,4 +1006,202 @@ function mando_(d) {
     case 'bitacora': return { ok: true, lista: bitacoraMando_(80) };
     default: return { ok: false, error: 'accion' };
   }
+}
+
+/* =====================================================================
+   ASISTENTE DE TELEGRAM DEL CID (F1.12, 29-dic-2026, ficha aprobada por Javier)
+   Formato común del asistente: POST {version, servicio:'padron', accion: pedido|cambio|estado, folio, pedido, datos, cliente, clave}.
+   Contesta siempre {estado: recibido|listo|falta|repetido|rechazado, mensaje, falta, enlace, motivo}.
+   Apagada hasta que Javier pone la clave (menú Padrón → 4). Aquí solo se guarda su huella.
+   Quien escribe es el enlace operativo del ayuntamiento: liga su Telegram con un código de 6 números que saca en la app
+   y pide con el rol que ya tiene; el chat nunca da más permisos. Nunca entran ni salen datos de beneficiarios.
+   ===================================================================== */
+const TG_FRENO_MAX_ = 5, TG_FRENO_SEG_ = 900, TG_CODIGO_SEG_ = 900;
+const sinAcento_ = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const tg_ = (estado, o) => Object.assign({ estado, mensaje: '', falta: [], enlace: '', motivo: '' }, o || {});
+function claveTelegram() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Clave del asistente de Telegram', 'Escriba la misma clave que puso en la página de videos (Más → Telegram). Mínimo 12 caracteres. Para apagar la entrada, escriba APAGAR.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  ui.alert(fijaClaveTelegram_(r.getResponseText()));
+}
+function fijaClaveTelegram_(t) {
+  t = String(t || '').trim();
+  if (t.toUpperCase() === 'APAGAR') { props_().deleteProperty('TG_CLAVE'); bitacora_(null, 'telegram_apagado', 'Config', '', '', '', ''); return 'Listo: la entrada de Telegram quedó apagada.'; }
+  if (t.length < 12) return 'La clave debe tener al menos 12 caracteres. No se cambió nada.';
+  props_().setProperty('TG_CLAVE', huella_('tg:' + t));
+  bitacora_(null, 'telegram_encendido', 'Config', '', '', '', '');
+  return 'Listo: la entrada de Telegram quedó encendida.';
+}
+function igual_(a, b) { a = String(a); b = String(b); let x = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) x |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return x === 0; }
+/* Código de 6 números para ligar el Telegram de quien pide (desde la app; dura 15 minutos y sirve una vez). */
+function codigoTelegram_(u) {
+  if (u.soloLectura || u.id === MANDO_.id || /^TMP/.test(String(u.id))) return { ok: false, error: 'permiso' };
+  const c = CacheService.getScriptCache();
+  let cod = '';
+  for (let i = 0; i < 6; i++) cod += Math.floor(Math.random() * 10);
+  c.put('tgc_' + cod, u.id, TG_CODIGO_SEG_);
+  bitacora_(u, 'telegram_codigo', 'Usuarios', u.id, '', '', '');
+  return { ok: true, codigo: cod, minutos: TG_CODIGO_SEG_ / 60 };
+}
+function usuarioPorId_(id) {
+  const f = id ? uno_('Usuarios', 'id', String(id)) : null;
+  if (!f || String(f.o.activo).toUpperCase() !== 'SI' || String(f.o.solo_lectura).toUpperCase() === 'SI') return null;
+  return { id: f.o.id, nombre: f.o.nombre, rol: f.o.rol, areas: lista_(f.o.areas), soloLectura: false };
+}
+function frenoTelegram_(sumar) {
+  const c = CacheService.getScriptCache();
+  if (c.get('tg_freno')) return true;
+  if (!sumar) return false;
+  const n = Number(c.get('tg_fallos') || 0) + 1;
+  if (n >= TG_FRENO_MAX_) { c.put('tg_freno', '1', TG_FRENO_SEG_); c.remove('tg_fallos'); bitacora_(MANDO_, ALERTA_, 'Config', '', 'telegram', '', 'pausa 15 min'); return true; }
+  c.put('tg_fallos', String(n), TG_FRENO_SEG_);
+  return false;
+}
+/* Ningún mensaje de salida lleva una CURP o un teléfono: si pasara, no se manda y lo revisa Javier. */
+const SALIDA_PROHIBIDA_ = /[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d|(?:^|\D)\d{10}(?:\D|$)/;
+function telegram_(d) {
+  const r = telegramAtiende_(d);
+  if (SALIDA_PROHIBIDA_.test(String(r.mensaje || '')) || SALIDA_PROHIBIDA_.test(String(r.motivo || ''))) return tg_('rechazado', { motivo: 'La respuesta traía un dato personal y no se mandó.' });
+  return r;
+}
+function telegramAtiende_(d) {
+  const huellaClave = props_().getProperty('TG_CLAVE');
+  if (!huellaClave) return tg_('rechazado', { motivo: 'La entrada de Telegram está apagada en este ayuntamiento: falta la clave.' });
+  if (frenoTelegram_(false)) return tg_('rechazado', { motivo: 'Entrada en pausa 15 minutos por intentos equivocados.' });
+  if (!igual_(huella_('tg:' + String(d.clave || '').trim()), huellaClave)) { frenoTelegram_(true); return tg_('rechazado', { motivo: 'Clave equivocada.' }); }
+  if (Number(d.version) !== 1 || d.servicio !== 'padron') return tg_('rechazado', { motivo: 'Formato o servicio no reconocido.' });
+  const folio = txt_(d.folio, 38).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (folio.length < 6) return tg_('rechazado', { motivo: 'Folio inválido.' });
+  const opId = 'TG-' + folio, accion = String(d.accion || 'pedido');
+  const L = LockService.getScriptLock();
+  try { L.waitLock(20000); } catch (e) { return tg_('recibido', { mensaje: 'Sigue en proceso; le aviso en cuanto quede.' }); }
+  try {
+    encabezados_('Operaciones');
+    const ya = uno_('Operaciones', 'op_id', opId), previo = ya ? leeJson_(ya.o.resultado, {}) : null;
+    if (accion === 'estado') return previo ? previo : tg_('rechazado', { motivo: 'No hay ningún pedido con ese folio.' });
+    if (previo && accion === 'cambio') return tg_('rechazado', { motivo: 'Cambio a un pedido ya hecho (' + txt_(d.pedido, 30) + '): lo revisa Javier.' });
+    if (previo) return Object.assign({}, previo, { estado: 'repetido', enlace: '' });
+    const datos = d.datos && typeof d.datos === 'object' ? d.datos : {};
+    const r = telegramPedido_(txt_(d.pedido, 30), datos, d.cliente || {});
+    if (r.estado !== 'falta') { /* lo hecho o rechazado se guarda (sin enlaces) para contestar «estado» y no repetir */
+      const guarda = Object.assign({}, r, { enlace: '' });
+      if (r.enlace) guarda.mensaje = 'Ya quedó hecho. Si se perdió el enlace, pida quitarle el acceso a esa persona y darle uno nuevo.';
+      agrega_('Operaciones', { op_id: opId, ts: new Date(), usuario: r._u || 'telegram', tipo: 'telegram:' + txt_(d.pedido, 20), resultado: JSON.stringify(guarda) });
+    }
+    delete r._u;
+    return r;
+  } finally { L.releaseLock(); }
+}
+function telegramPedido_(pedido, datos, cliente) {
+  /* Lo que no hace la app va con Javier: el asistente le pasa el pedido completo. */
+  if (pedido === 'informes') return tg_('rechazado', { motivo: 'Pide información del Padrón. Apoyos que entregan: ' + txt_(datos.apoyos_hoy, 200) });
+  if (pedido === 'falla') { bitacora_(null, 'telegram_falla', 'Config', '', '', '', '', txt_(datos.falla, 300)); return tg_('rechazado', { motivo: 'Reporte de falla: ' + txt_(datos.falla, 300) }); }
+  const conocidos = ['alta_capturista', 'baja_capturista', 'resumen', 'formato', 'alta_apoyo', 'alta_evento'];
+  if (conocidos.indexOf(pedido) < 0) return tg_('rechazado', { motivo: 'Pedido que la app no hace: ' + (pedido || 'sin tipo') + '.' });
+  /* Quién pide: su Telegram ligado a un usuario activo del ayuntamiento. Si no, se pide el código de la app. */
+  const tgId = txt_(cliente.telegram || cliente.id, 40).replace(/[^0-9A-Za-z_-]/g, '');
+  if (!tgId) return tg_('rechazado', { motivo: 'El asistente no mandó quién pide (cliente.telegram).' });
+  let u = usuarioPorId_(props_().getProperty('TGU_' + tgId));
+  if (!u) {
+    const cod = txt_(datos.codigo, 10).replace(/\D/g, ''), c = CacheService.getScriptCache();
+    if (!cod) return tg_('falta', { falta: ['codigo'], mensaje: 'Para hacer cambios en su padrón necesito confirmar que usted es del ayuntamiento. En la app, en Administración, toque «Ligar con Telegram» y mándeme aquí el código de 6 números.' });
+    if (frenoTelegram_(false)) return tg_('rechazado', { motivo: 'Entrada en pausa 15 minutos por intentos equivocados.' });
+    const uid = c.get('tgc_' + cod);
+    u = cod.length === 6 && uid ? usuarioPorId_(uid) : null;
+    if (!u) { frenoTelegram_(true); return tg_('falta', { falta: ['codigo'], mensaje: 'Ese código no es válido o ya venció. Saque uno nuevo en la app, en «Ligar con Telegram», y mándemelo.' }); }
+    c.remove('tgc_' + cod);
+    props_().setProperty('TGU_' + tgId, u.id);
+    bitacora_(u, 'telegram_ligado', 'Usuarios', u.id, '', '', 'Telegram ligado');
+  }
+  const r = (({ alta_capturista: tgAltaCapturista_, baja_capturista: tgBajaCapturista_, resumen: tgResumen_, formato: tgFormato_,
+    alta_apoyo: tgAltaApoyo_, alta_evento: tgAltaEvento_ })[pedido])(u, datos);
+  r._u = u.id;
+  return r;
+}
+const tgSoloAdmin_ = u => tg_('rechazado', { mensaje: 'Eso lo puede pedir el administrador del padrón de su ayuntamiento.', motivo: 'Pedido de ' + u.nombre + ' (' + u.rol + '), que no es administrador.' });
+function tgArea_(texto) {
+  const areas = catalogos_().area || [], t = sinAcento_(texto);
+  if (!t) return { falta: true, areas };
+  const exacta = areas.filter(a => sinAcento_(a) === t), parecida = areas.filter(a => sinAcento_(a).indexOf(t) >= 0);
+  const hallada = exacta.length ? exacta : parecida;
+  return hallada.length === 1 ? { area: hallada[0] } : { falta: true, areas };
+}
+function tgAltaCapturista_(u, d) {
+  if (!esAdmin_(u)) return tgSoloAdmin_(u);
+  const nombre = txt_(d.nombre_capturista, 100), falta = [];
+  if (!nombre) falta.push('nombre_capturista');
+  const a = tgArea_(d.area);
+  if (a.falta) falta.push('area');
+  const rt = sinAcento_(d.rol), rol = /revisa|responsable|corrige/.test(rt) ? 'responsable' : /captura/.test(rt) ? 'capturista' : '';
+  if (!rol) falta.push('rol');
+  if (falta.length) return tg_('falta', { falta, mensaje: a.falta && d.area ? 'No encontré esa área. Las áreas de su padrón son: ' + a.areas.join(', ') + '.' : '' });
+  const r = crearUsuarioWeb_(u, { nombre, rol, areas: [a.area] });
+  if (!r.ok) return tg_('rechazado', { motivo: 'No se pudo dar el acceso (' + r.error + ').' });
+  bitacora_(u, 'telegram_alta_usuario', 'Usuarios', r.id, 'rol', '', rol, 'Pedido por Telegram');
+  return tg_('listo', { enlace: r.enlace, mensaje: 'Listo. Este es el enlace personal de ' + nombre + ' (' + a.area + '). Reenvíeselo; al abrirlo queda ligado a su celular y solo funciona ahí. Por seguridad, no lo comparta con nadie más.' });
+}
+function tgBajaCapturista_(u, d) {
+  if (!esAdmin_(u)) return tgSoloAdmin_(u);
+  const t = sinAcento_(d.nombre_capturista);
+  if (!t) return tg_('falta', { falta: ['nombre_capturista'] });
+  const hall = filas_('Usuarios').filter(x => String(x.activo).toUpperCase() === 'SI' && x.id !== u.id && sinAcento_(x.nombre).indexOf(t) >= 0);
+  if (!hall.length) return tg_('falta', { falta: ['nombre_capturista'], mensaje: 'No encontré a nadie activo con ese nombre. ¿Me lo escribe como aparece en la app?' });
+  if (hall.length > 1) return tg_('falta', { falta: ['nombre_capturista'], mensaje: 'Encontré a varias personas: ' + hall.slice(0, 5).map(x => x.nombre + ' (' + lista_(x.areas).join(', ') + ')').join('; ') + '. ¿A cuál le quito el acceso? Escríbame el nombre completo.' });
+  const r = bajaUsuario_(u, { id: hall[0].id, motivo: 'Pedido por Telegram' });
+  if (!r.ok) return tg_('rechazado', { motivo: 'No se pudo quitar el acceso (' + r.error + ').' });
+  return tg_('listo', { mensaje: 'Listo, ' + hall[0].nombre + ' ya no puede entrar. Lo que capturó se queda guardado.' });
+}
+function tgResumen_(u) {
+  if (!esAdmin_(u)) return tgSoloAdmin_(u);
+  const r = resumenMunicipio_({});
+  return tg_('listo', { mensaje: 'Así va el padrón de ' + (r.municipio || 'su ayuntamiento') + ' hoy: ' + r.beneficiarios + ' registros (' + r.provisionales + ' sin CURP), ' +
+    r.entregas + ' entregas en total y ' + r.entregas_mes + ' este mes. Pendientes de revisar: ' + r.beneficiarios_revisar + ' registros y ' + r.entregas_revisar + ' entregas. Solicitudes abiertas: ' + r.solicitudes_abiertas + '.' });
+}
+function tgFormato_(u) {
+  if (u.rol !== 'admin' && u.rol !== 'responsable') return tg_('rechazado', { mensaje: 'Eso lo puede pedir el administrador o el responsable de su área.', motivo: 'Pedido de formato de ' + u.nombre + ' (' + u.rol + ').' });
+  return tg_('listo', { mensaje: 'El formato vacío está en su app, en «Importar padrón de un área», botón del formato. Llénelo con la lista de su área y súbalo ahí mismo. Por este chat no recibimos listas de personas.' });
+}
+function tgId_(prefijo, folio) { return prefijo + '-' + huella_(folio).replace(/[^A-Za-z0-9]/g, '').slice(0, 10).toUpperCase(); }
+function tgAltaApoyo_(u, d) {
+  if (!esAdmin_(u)) return tgSoloAdmin_(u);
+  const nombre = txt_(d.apoyo, 150), a = tgArea_(d.area), falta = [];
+  if (!nombre) falta.push('apoyo');
+  if (a.falta) falta.push('area');
+  const unidad = txt_(d.unidad, 40); if (!unidad) falta.push('unidad');
+  const cc = sinAcento_(d.cada_cuando), per = /una vez|unica/.test(cc) ? 'unica' : CATALOGOS_BASE.periodicidad.filter(p => cc.indexOf(p) >= 0)[0] || (cc ? 'unica' : '');
+  if (!per) falta.push('cada_cuando');
+  const ev = sinAcento_(lista_(d.evidencia).join(' ') || d.evidencia), evidencia = ['foto', 'firma', 'lista'].filter(x => ev.indexOf(x) >= 0);
+  if (!evidencia.length) falta.push('evidencia');
+  if (falta.length) return tg_('falta', { falta, mensaje: a.falta && d.area ? 'No encontré esa área. Las áreas de su padrón son: ' + a.areas.join(', ') + '.' : '' });
+  if (filas_('Programas').some(p => String(p.activo).toUpperCase() !== 'NO' && p.area === a.area && sinAcento_(p.nombre) === sinAcento_(nombre)))
+    return tg_('repetido', { mensaje: 'Ya existe el apoyo «' + nombre + '» en ' + a.area + '.' });
+  const id = tgId_('P', 'apoyo:' + a.area + ':' + nombre + ':' + Date.now());
+  const r = operacion_(u, 'programa', { id, nombre, area: a.area, unidad, periodicidad: per, evidencia });
+  if (!r.ok) return tg_('rechazado', { motivo: 'No se pudo dar de alta el apoyo (' + r.error + ').' });
+  return tg_('listo', { mensaje: 'Listo, el apoyo «' + nombre + '» de ' + a.area + ' ya aparece en la app de sus capturistas' + (cc && !/una vez|unica/.test(cc) && per === 'unica' ? '. Quedó como entrega única; si es de otra frecuencia, ajústelo en la app.' : '.') });
+}
+function tgFecha_(t) {
+  t = txt_(t, 20);
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) t = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) t = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  else return '';
+  return fechaOk_(t) ? t : '';
+}
+function tgAltaEvento_(u, d) {
+  if (!esAdmin_(u)) return tgSoloAdmin_(u);
+  const t = sinAcento_(d.apoyo), progs = filas_('Programas').filter(p => String(p.activo).toUpperCase() !== 'NO'), falta = [];
+  const exacto = progs.filter(p => sinAcento_(p.nombre) === t), parecido = t ? progs.filter(p => sinAcento_(p.nombre).indexOf(t) >= 0) : [];
+  const hall = exacto.length ? exacto : parecido;
+  if (hall.length !== 1) falta.push('apoyo');
+  const fecha = tgFecha_(d.dia); if (!fecha) falta.push('dia');
+  const sitio = txt_(d.sitio, 200); if (!sitio) falta.push('sitio');
+  if (falta.length) return tg_('falta', { falta, mensaje: hall.length !== 1 && t ? 'No encontré ese apoyo. Los apoyos dados de alta son: ' + progs.slice(0, 15).map(p => p.nombre).join(', ') + '.' : '' });
+  const p = hall[0], nombre = txt_(p.nombre + ' · ' + sitio, 150);
+  if (filas_('Eventos').some(e => e.estado !== 'Cerrado' && e.programa_id === p.id && fecha_(e.fecha) === fecha && sinAcento_(e.lugar) === sinAcento_(sitio)))
+    return tg_('repetido', { mensaje: 'Ese evento ya estaba dado de alta: ' + nombre + ', ' + fecha + '.' });
+  const r = operacion_(u, 'evento', { id: tgId_('EV', 'evento:' + p.id + ':' + fecha + ':' + sitio + ':' + Date.now()), nombre, programa_id: p.id, fecha, lugar: sitio });
+  if (!r.ok) return tg_('rechazado', { motivo: 'No se pudo dar de alta el evento (' + r.error + ').' });
+  return tg_('listo', { mensaje: 'Listo, el evento «' + nombre + '» del ' + fecha + ' ya aparece en la app de sus capturistas.' });
 }

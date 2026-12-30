@@ -252,6 +252,14 @@ const { arrancar } = require('./servidor-local');
     assert.strictEqual(o[col('Opiniones', 'parte')], 'Registrar apoyo');
   });
 
+  await paso('Ligar con Telegram: el administrador saca un código de 6 números', async () => {
+    await pg.click('#adm-tg button');
+    await pg.waitForSelector('#tg-out .tgc');
+    const c = (await pg.textContent('#tg-out .tgc')).trim();
+    assert.match(c, /^\d{6}$/);
+    assert.ok(S.cache['tgc_' + c], 'el servidor guardó el código');
+  });
+
   await paso('el administrador da de baja al capturista y su enlace deja de servir', async () => {
     await pg.click('text=Ver usuarios');
     await pg.waitForSelector('#us-l .x');

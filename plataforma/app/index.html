@@ -32,6 +32,7 @@ button:disabled{opacity:.5}
 .r{display:flex;gap:8px}.r>*{flex:1}
 .r .sel{outline:3px solid var(--ok)}
 .st{font-size:14px;color:var(--mut)}.ok{color:var(--ok)}.er{color:var(--er)}.wn{color:var(--wn)}
+.tgc{font:700 32px/1.2 ui-monospace,monospace;letter-spacing:6px;margin:6px 0}
 .it{padding:10px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}
 .it button{width:auto;min-height:40px;margin:6px 6px 0 0;padding:0 12px;font-size:14px}
 #m{position:fixed;left:12px;right:12px;bottom:12px;z-index:9;padding:12px 14px;border-radius:10px;display:none;box-shadow:0 4px 18px #0004;max-width:600px;margin:0 auto}
@@ -222,6 +223,9 @@ canvas{width:100%;height:160px;background:#fff;border:1px dashed var(--line);bor
 <label>Áreas</label><div id="us-a" class="gl"></div>
 <button onclick="creaUsuario()">Crear enlace</button><div id="us-out" style="word-break:break-all;margin-top:8px"></div>
 <button class="s" onclick="verUsuarios()">Ver usuarios</button><div id="us-l"></div></div>
+<div class="c" id="adm-tg"><h1>Ligar con Telegram (necesita señal)</h1>
+<div class="st">Para pedir altas, bajas y el avance del padrón al asistente del Centro en Telegram. Le da un código de 6 números.</div>
+<button onclick="codigoTelegram()">Ligar con Telegram</button><div id="tg-out" style="margin-top:8px"></div></div>
 <button class="s" onclick="volver()">← Volver</button></section>
 </main>
 <footer>Padrón de beneficiarios · Centro de Ingeniería Democrática</footer>
