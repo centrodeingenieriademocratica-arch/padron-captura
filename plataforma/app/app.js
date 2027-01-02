@@ -52,7 +52,8 @@ function demo(b) {
 }
 
 /* ---------- Navegación ---------- */
-function ir(v, sinPila) {
+function ir(v, sinPila, desdeAtras) {
+  if (!desdeAtras) navAvisa(v);
   const act = document.querySelector('main>section:not([hidden])');
   if (act && !sinPila && act.id !== v) PILA.push(act.id);
   document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== v);
@@ -64,6 +65,24 @@ function ir(v, sinPila) {
   if (v === 'v-bus') { $('bev').hidden = !MODO_EV && !CUM; if (MODO_EV) $('bev').innerHTML = 'Evento: <b>' + esc(MODO_EV.nombre) + '</b> · <a href="#" onclick="saleEvento();return false">salir del evento</a>';
     else if (CUM) $('bev').innerHTML = 'Petición de Cumplimos: <b>' + esc(CUM) + '</b> · <a href="#" onclick="cumSale();return false">quitar</a>'; setTimeout(() => $('q').focus(), 50); }
 }
+/* Botón Atrás del celular (orden 55): cada pantalla queda en el historial y Atrás regresa a la anterior.
+   Dentro de la dirección del Centro (cid-padron.web.app) la app vive en un marco: avisa la pantalla a la página de arriba
+   (solo el nombre de la pantalla, nunca datos) y esa página le contesta 'cid-atras'. Fuera de un marco usa su propio historial. */
+let NAV_PRIMERA = true;
+function navAvisa(v) {
+  try {
+    if (window.top !== window) window.top.postMessage({ tipo: 'cid-nav', estado: v }, '*');
+    else { history[NAV_PRIMERA ? 'replaceState' : 'pushState']({ pantalla: v }, ''); }
+  } catch (e) {}
+  NAV_PRIMERA = false;
+}
+function navAtras(estado) {
+  PILA.pop();
+  const v = estado && document.getElementById(estado) && estado !== 'v-ent' && estado !== 'v-alta' ? estado : (MODO_EV ? 'v-bus' : 'v-ini');
+  ir(v, true, true);
+}
+window.addEventListener('message', e => { const d = e.data; if (d && d.tipo === 'cid-atras' && e.source === window.top) navAtras(String(d.estado || '')); });
+window.addEventListener('popstate', e => { if (window.top === window) navAtras(e.state && e.state.pantalla); });
 function volver() { const v = PILA.pop(); ir(v && v !== 'v-ent' && v !== 'v-alta' ? v : 'v-ini', true); }
 function inicio() { CUM = ''; PILA = []; ir(MODO_EV ? 'v-bus' : 'v-ini', true); }
 
