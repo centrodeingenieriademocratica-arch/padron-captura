@@ -1,4 +1,4 @@
 [
-  { "sitio": "cid-padron-atlixco", "municipio": "Atlixco",
+  { "ruta": "atlixco", "municipio": "Atlixco", "sitio": "cid-padron-atlixco",
     "exec": "https://script.google.com/macros/s/AKfycbz9oj4haN3P6Akz3_Qs7arJWWABSGPPTy3EMYTMTm3oVhuhP-L-76TihI0mrUY6eZ4mbg/exec" }
 ]

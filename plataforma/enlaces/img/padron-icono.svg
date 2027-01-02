@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Padrón">
+<!-- Ícono del Padrón (sección 10): sobre marino a sangre, una tabla de registro en línea blanca, renglones con palomita verde y las Pléyades en azul. -->
+<rect width="512" height="512" fill="#132a4e"/>
+<rect x="136" y="104" width="240" height="316" rx="26" fill="none" stroke="#fff" stroke-width="16"/>
+<rect x="206" y="84" width="100" height="44" rx="14" fill="#132a4e" stroke="#fff" stroke-width="14"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M176 290l14 14 26-28" stroke="#1aae7a" stroke-width="14"/><path d="M240 291h96" stroke="#fff" stroke-width="14"/>
+<path d="M176 356l14 14 26-28" stroke="#1aae7a" stroke-width="14"/><path d="M240 357h96" stroke="#fff" stroke-width="14"/>
+</g>
+<g transform="translate(256 196) scale(.95) translate(-256 -246)"><path d="M267.2 306.0 261.6 266.5 234.6 226.9 261.1 206.0 277.4 238.6 261.6 266.5" fill="none" stroke="#2f9fea" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g fill="#2f9fea"><circle cx="267.2" cy="306.0" r="13"/><circle cx="261.6" cy="266.5" r="14"/><circle cx="234.6" cy="226.9" r="11"/><circle cx="261.1" cy="206.0" r="12"/><circle cx="277.4" cy="238.6" r="10"/></g></g>
+</svg>
