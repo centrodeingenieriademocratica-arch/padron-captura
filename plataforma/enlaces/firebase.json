@@ -1,6 +1,65 @@
 {
   "hosting": [
     {
+      "target": "cid-padron",
+      "public": "publico/cid-padron",
+      "cleanUrls": true,
+      "rewrites": [
+        {
+          "source": "/atlixco/**",
+          "destination": "/atlixco/index.html"
+        },
+        {
+          "source": "/atlixco",
+          "destination": "/atlixco/index.html"
+        },
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "no-referrer"
+            },
+            {
+              "key": "Strict-Transport-Security",
+              "value": "max-age=31536000; includeSubDomains"
+            },
+            {
+              "key": "X-Robots-Tag",
+              "value": "noindex, nofollow"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "source": "/img/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=604800"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "target": "cid-padron-atlixco",
       "public": "publico/cid-padron-atlixco",
       "cleanUrls": true,

@@ -21,14 +21,36 @@ Se hace en computadora, una sola vez.
 - Solo si cambia `Cargador.gs` (casi nunca) hay que pegarlo de nuevo y elegir Implementar › Gestionar implementaciones › Editar › Nueva versión.
 - Ayuntamientos instalados antes del cargador (Atlixco, Chiautzingo): pegar `Cargador.gs` en lugar del código completo una sola vez y hacer Nueva versión. Sus datos y enlaces no cambian.
 
-## Dirección propia del Centro (enlace corto con nombre)
+## Dirección del Centro: cid-padron.web.app (órdenes 38 y 39)
 
-Igual que en estructura: cada ayuntamiento tiene su dirección `https://cid-padron-<municipio>.web.app` en el proyecto de Firebase «CID enlaces» (cuenta del Centro). La app se abre dentro de esa página, así que el celular siempre muestra la dirección del Centro, con su logo y su título al mandarla por WhatsApp. Los enlaces quedan así: `https://cid-padron-atlixco.web.app/ana-<código>`.
+Un solo sitio para todos: `https://cid-padron.web.app/<municipio>/`. La app del ayuntamiento se abre dentro de esa página, así que el celular muestra la dirección del Centro, con el ícono del Padrón y su título al mandarla por WhatsApp. Enlace personal: `https://cid-padron.web.app/atlixco/ana-<código>`. Cada municipio tiene su propio manifiesto, así que «Agregar a pantalla de inicio» instala «Padrón» con el ícono marino (sección 10); instalada, abre con el último enlace válido de ese celular.
 
-1. En `plataforma/enlaces/sitios.json` agregar un renglón con el sitio, el municipio y la dirección `/exec`.
-2. Una sola vez por ayuntamiento: `firebase hosting:sites:create cid-padron-<municipio> --project cid-enlaces`.
-3. `node plataforma/enlaces/armar.js` y luego, desde `plataforma/enlaces`, `firebase deploy --only hosting`.
-4. En la hoja del ayuntamiento, pestaña Config, poner la clave `URL_CORTA` con `https://cid-padron-<municipio>.web.app`. Desde ese momento los enlaces nuevos (y los botones de WhatsApp) salen con la dirección corta. Los enlaces viejos siguen sirviendo.
+- Sitio en el proyecto de Firebase «cid-enlaces» (cuenta del CID). Se arma con `node plataforma/enlaces/armar.js`; los íconos salen de `plataforma/enlaces/img/padron-icono.svg` con `node plataforma/enlaces/iconos.js`.
+- Los sitios viejos por ayuntamiento (`cid-padron-atlixco.web.app`) se siguen publicando igual: los enlaces ya entregados no cambian de dirección.
+- La portada `https://cid-padron.web.app/` no lista ayuntamientos ni enlaces.
+
+Publicar (lo hace Claude desde la PC de Javier, con su sesión de Firebase ya iniciada; Javier no hace nada):
+1. Una sola vez: `firebase hosting:sites:create cid-padron --project cid-enlaces`.
+2. Desde `plataforma/enlaces`: `node armar.js` y `firebase deploy --only hosting`.
+3. Probar en el celular `https://cid-padron.web.app/<municipio>/` con un enlace de prueba.
+
+## Guía por ayuntamiento (una sola sentada)
+
+Primera instalación con un cliente real: pide el sí de Javier antes (estándar, sección 1, punto d).
+
+| # | Quién | Qué | Dónde |
+|---|---|---|---|
+| 1 | Javier | Crear la cuenta gratuita del ayuntamiento (cid.<municipio>) y dejarla abierta en su Chrome. | https://accounts.google.com/signup |
+| 2 | Claude (PC de Javier) | En esa cuenta: carpeta «CID · Padrón · <Municipio>», hoja «Padrón · <Municipio> · Datos» dentro, compartida como editora con la cuenta del CID. | Drive del ayuntamiento |
+| 3 | Claude | En la hoja, Extensiones › Apps Script con nombre «Padrón · <Municipio> · servidor»: pegar `plataforma/servidor/Cargador.gs`, implementar como aplicación web (Ejecutar como: yo · Cualquier usuario). | Editor de Apps Script |
+| 4 | Javier | Clic «Permitir» de Google la primera vez (un solo clic; Claude le da el enlace directo). | Ventana de Google |
+| 5 | Claude | Padrón › 1. Configurar: nombre del ayuntamiento; en Config poner `URL_APP` (la /exec) y `URL_CORTA` = `https://cid-padron.web.app/<municipio>`. | Hoja, pestaña Config |
+| 6 | Claude | Renglón nuevo en `plataforma/enlaces/sitios.json` (`ruta`, `municipio`, `exec`; sin `sitio`), commit, `node armar.js` y `firebase deploy --only hosting`. | Repositorio + PC |
+| 7 | Claude | Padrón › 2. Nuevo enlace de administrador y entregarlo al ayuntamiento en persona (no por chat). | Hoja |
+| 8 | Administrador del ayuntamiento | Dar de alta programas, eventos y capturistas desde «Programas, eventos y usuarios». Aviso de privacidad antes de capturar datos reales. | App en el celular |
+| 9 | Claude | Anotar el ayuntamiento en «Maestra / Lista de clientes» (sin claves) y en `00 Empieza aquí`. | Drive del CID |
+
+Prueba final: abrir el enlace del administrador en un celular, capturar una persona inventada sin señal, volver a tener señal y ver que llega a la hoja; luego borrarla a mano.
 
 ## Sin señal
 

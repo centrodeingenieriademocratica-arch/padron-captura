@@ -5,6 +5,9 @@
   "targets": {
     "cid-enlaces": {
       "hosting": {
+        "cid-padron": [
+          "cid-padron"
+        ],
         "cid-padron-atlixco": [
           "cid-padron-atlixco"
         ]
