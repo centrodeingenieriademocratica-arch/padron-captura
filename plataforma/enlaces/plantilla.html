@@ -33,6 +33,18 @@ html,body{margin:0;height:100%;background:#132a4e;color:#fff;font:16px/1.45 syst
   f.id = 'app'; f.title = 'Padrón de beneficiarios'; f.src = EXEC + '?u=' + c;
   f.allow = 'geolocation *; camera *; clipboard-write *';
   document.getElementById('sin').remove(); document.body.appendChild(f);
+  /* Botón Atrás del celular (orden 55, receta 55c): la app avisa cada pantalla y aquí se guarda en el historial.
+     Solo se aceptan avisos de Apps Script (*-script.googleusercontent.com) y solo el nombre de la pantalla. */
+  var fuente = null, primera = true;
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !d || d.tipo !== 'cid-nav') return;
+    fuente = e.source; var est = String(d.estado || '').slice(0, 40);
+    if (primera) { history.replaceState({ pantalla: est }, ''); primera = false; } else history.pushState({ pantalla: est }, '');
+  });
+  window.addEventListener('popstate', function (e) {
+    if (fuente) fuente.postMessage({ tipo: 'cid-atras', estado: e.state && e.state.pantalla || '' }, '*');
+  });
 })();
 </script>
 </body></html>
