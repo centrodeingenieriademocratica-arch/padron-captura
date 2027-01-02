@@ -47,6 +47,7 @@ function demo(b) {
   if (b.a === 'lista') return { ok: true, programa_id: b.programa_id, periodo: hoy().slice(0, 4) + '-B' + Math.ceil(+hoy().slice(5, 7) / 2), beneficiarios: [{ id: 'B-DEMO1', nombre: 'Ana Gómez Martínez', localidad: 'Centro', tipo: 'persona' }, { id: 'B-DEMO2', nombre: 'Rosa Luna', localidad: 'San Juan', tipo: 'persona', ya: true }] };
   if (b.a === 'sync') return { ok: true, resultados: b.ops.map(o => ({ op_id: o.op_id, ok: true, id: o.datos.id })) };
   if (b.a === 'codigoTelegram') return { ok: true, codigo: '123456', minutos: 15 };
+  if (b.a === 'explicar') return { ok: true, fecha: hoy(), hallazgos: ['(Ejemplo) Este mes hubo más entregas de despensa que el mes pasado.', '(Ejemplo) Hay 2 personas en Revisar.'], texto: '' };
   return { ok: false, error: 'accion' };
 }
 
@@ -473,6 +474,15 @@ async function codigoTelegram() {
   try { const x = await post({ a: 'codigoTelegram' });
     $('tg-out').innerHTML = x.ok ? '<div class="tgc">' + esc(x.codigo) + '</div><div class="st">Mándeselo al asistente del Centro en Telegram. Sirve una vez y vence en ' + esc(x.minutos) + ' minutos. Desde ese Telegram podrá pedir lo mismo que puede hacer aquí, ni más ni menos.</div>' : 'No se pudo sacar el código.';
   } catch (e) { msg('No se pudo conectar.', 'e'); }
+}
+/* Explicar mis números (F1.13): la Central de IA recibe solo totales del ayuntamiento, nunca datos de personas. */
+async function explicar() {
+  if (!navigator.onLine && !DEMO) return msg('Explicar mis números necesita señal.', 'w');
+  $('ia-out').textContent = 'Preguntando a la Central… puede tardar hasta 2 minutos.';
+  try { const x = await post({ a: 'explicar' });
+    if (x.ok) $('ia-out').innerHTML = (x.hallazgos || []).map(h => '<div class="st">• ' + esc(h) + '</div>').join('') + (x.texto ? '<div class="st">' + esc(x.texto) + '</div>' : '') + '<div class="st">Con números del ' + esc(x.fecha || '') + '.</div>';
+    else $('ia-out').textContent = x.error === 'permiso' ? 'Solo el administrador puede pedirlo.' : (x.mensaje || 'La Central no contestó. Intente más tarde.');
+  } catch (e) { $('ia-out').textContent = 'No se pudo conectar.'; }
 }
 /* El enlace nuevo, con botones para mandarlo por WhatsApp o copiarlo. Se muestra una sola vez. */
 function tarjetaEnlace(n, enlace) {

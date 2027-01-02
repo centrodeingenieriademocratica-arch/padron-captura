@@ -7,7 +7,7 @@
    - Quien captura solo recibe nombres (y localidad) de lo que busca; nunca el padrón completo.
    Probado solo en el simulador (plataforma/pruebas/servidor.test.js). NO PROBADO en Google real. */
 
-const VERSION = 'F1.12'; /* F1.12 (29-dic-2026): entrada del asistente de Telegram del CID (formato común), apagada hasta la clave. */ /* F1.11 (9-dic-2026): folio de Cumplimos en la entrega (origen) y opiniones de quien usa la app («¿Le sirve?»). */ /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
+const VERSION = 'F1.13'; /* F1.13 (2-ene-2027): «Explicar mis números» con la Central de IA del CID (orden 51): solo totales, nunca personas. */ /* F1.12 (29-dic-2026): entrada del asistente de Telegram del CID (formato común), apagada hasta la clave. */ /* F1.11 (9-dic-2026): folio de Cumplimos en la entrega (origen) y opiniones de quien usa la app («¿Le sirve?»). */ /* F1.10 (9-dic-2026): importar padrones de las áreas (Excel/CSV) con procedencia (fuente, areas). */ /* F1.8 (2-dic-2026): entrega periódica por lista. F1.9 (2-dic-2026): app de mando del CID con la Pieza común 1.2 de Timón (orden 36e). */
 /* Registro de municipios del Centro: cada municipio se anota solo (nombre y dirección, nunca claves). */
 const REGISTRO_CENTRO = ''; /* Opción B: el registro será un archivo chico en la cuenta del municipio, compartido solo para leer con el CID. */
 const TZ = 'America/Mexico_City';
@@ -336,6 +336,7 @@ function atiende_(u, d) {
     case 'resumen': return esAdmin_(u) ? resumenMunicipio_(d) : { ok: false, error: 'permiso' };
     case 'actualizar': return esAdmin_(u) ? actualizar_() : { ok: false, error: 'permiso' };
     case 'codigoTelegram': return codigoTelegram_(u);
+    case 'explicar': return esAdmin_(u) ? explicar_(d) : { ok: false, error: 'permiso' };
     default: return { ok: false, error: 'accion' };
   }
 }
@@ -1205,3 +1206,195 @@ function tgAltaEvento_(u, d) {
   if (!r.ok) return tg_('rechazado', { motivo: 'No se pudo dar de alta el evento (' + r.error + ').' });
   return tg_('listo', { mensaje: 'Listo, el evento «' + nombre + '» del ' + fecha + ' ya aparece en la app de sus capturistas.' });
 }
+
+/* =====================================================================
+   CENTRAL DE IA DEL CID (orden 51 del Arquitecto; pedido de Javier 2-ene-2027: «te debes conectar a la app central»)
+   El Padrón solo manda TOTALES (guía de la Central: «02 Padrón: solo totales, con analizar, tablero y grafica»).
+   Nunca nombres, CURP, teléfonos, domicilios ni listas de personas. Solo el administrador lo pide, con señal.
+   No usa permisos de Google nuevos: el cargador ya tiene Drive y conexiones externas.
+   Para que conteste hace falta, una sola vez: que esta cuenta pueda leer «Central · dirección.json» y que Javier
+   la acepte en la pantalla de la Central. Mientras, contesta con el aviso de la Central y la app lo muestra.
+   ===================================================================== */
+function tablaTotales_() {
+  const r = resumenMunicipio_({ dias: 30 }), mes = hoy_().slice(0, 7);
+  const filas = [['dato', 'valor'],
+    ['beneficiarios activos', r.beneficiarios], ['provisionales (sin CURP)', r.provisionales], ['personas en Revisar', r.beneficiarios_revisar],
+    ['entregas totales', r.entregas], ['entregas este mes', r.entregas_mes], ['entregas en Revisar', r.entregas_revisar],
+    ['entregas con alerta', r.entregas_alerta], ['solicitudes abiertas', r.solicitudes_abiertas], ['solicitudes de más de 30 días', r.solicitudes_vencidas],
+    ['eventos con fecha pasada sin cerrar', r.eventos_vencidos], ['usuarios activos', r.usuarios]];
+  const prog = {}; filas_('Programas').forEach(p => { prog[p.id] = String(p.nombre || p.id).replace(/[,\n]/g, ' ').slice(0, 60); });
+  const cuenta = {};
+  filas_('Entregas').filter(e => e.estado !== 'Cancelada').forEach(e => {
+    const m = fecha_(e.fecha).slice(0, 7); if (!m || m < Utilities.formatDate(new Date(Date.now() - 365 * 864e5), TZ, 'yyyy-MM')) return;
+    const k = (prog[e.programa_id] || 'otro') + ',' + m; cuenta[k] = (cuenta[k] || 0) + 1;
+  });
+  const porMes = [['apoyo', 'mes', 'entregas']].concat(Object.keys(cuenta).sort().map(k => k.split(',').concat([cuenta[k]])));
+  return { mes, csv: filas.map(f => f.join(',')).join('\n') + '\n\n' + porMes.map(f => f.join(',')).join('\n') };
+}
+function explicar_(d) {
+  const c = CacheService.getScriptCache(), guardado = c.get('explicar');
+  if (guardado && !(d && d.otraVez)) try { return JSON.parse(guardado); } catch (e) {}
+  const t = tablaTotales_();
+  const r = centralPedir_({ app: '02 · Padrón', oficio: 'analizar', tabla: t.csv, prioridad: 'cliente', calidad: 'normal',
+    texto: 'Son totales del padrón de beneficiarios de un ayuntamiento (sin datos de personas). Explica en palabras sencillas, para el administrador, qué se ve: avance, lo que está pendiente de revisar y qué apoyos se mueven más o menos por mes. Sin recomendaciones políticas.' });
+  if (!r.ok) return { ok: false, error: 'central', mensaje: String(r.mensaje || 'La Central no contestó.').slice(0, 300), reintentarEn: r.reintentarEn || 600 };
+  const hall = (r.hallazgos || []).map(h => typeof h === 'string' ? h : (h.texto || h.titulo || JSON.stringify(h))).slice(0, 8);
+  const out = { ok: true, fecha: hoy_(), hallazgos: hall, texto: String(r.texto || '').slice(0, 3000) };
+  try { c.put('explicar', JSON.stringify(out), 21600); } catch (e) {}
+  return out;
+}
+
+/* ---- ConectorCentral.gs de la Central de IA (zip v8, Drive 1seKu_AnGO-UPTWdkr0DCBjfo5bvlBL1I), copiado TAL CUAL. No editar aquí. ---- */
+/**
+ * Conector de la Central de IA del CID (Google Apps Script). Se copia tal cual en cualquier app y no lleva ninguna clave.
+ * Uso:  var r = centralPedir_({ app: '07 · Discursos', texto: '…', calidad: 'alta', prioridad: 'cliente' });
+ *       if (r.ok) usar(r.texto); else avisar(r.mensaje);          // r.reintentarEn = segundos
+ * Opciones: sistema, json (true devuelve además r.datos ya leído), temperatura, maximo, archivos [{mime, b64}],
+ *   calidad: 'alta' | 'normal' | 'rapida'      prioridad: 'cliente' (alguien espera) | 'normal' | 'fondo'
+ *   datos: 'reservado' = solo IA que no usan los textos para entrenar
+ * Oficios (oficio: …), además de escribir:
+ *   voz {texto, voz: 'mujer'|'hombre'} → audio, mime          transcribir {archivos: [audio], segundos} → texto, partes
+ *   imagen {texto, ancho, alto, archivos: hasta 4 de 512 px para editar} → imagen, mime
+ *   medios {texto, tipo: 'video', forma} → medios[] con crédito   buscar {texto, tipo: 'noticias', sitio} → resultados[]
+ *   leer {url} → titulo, texto        academia {texto, desde: '2020'} → obras[]       oficial {indicador, area} → serie[] del INEGI
+ *   investigar {texto, tipo: 'academica'} → resumen, hallazgos[], fuentes[], texto     validar {texto} → afirmaciones[] con dictamen
+ *   analizar {tabla, texto} → perfil, calidad[], hallazgos[]   tablero {tabla, titulo, estilo: 'infografia', color} → html
+ *   documento | ver {archivos: [foto o PDF], sinDatos: true, texto} → texto      fondo | mejora {archivos: [foto], sinDatos: true} → imagen
+ *   comentarios {lista, temas} → tonos[], clases[], temas[], etiquetas[]          acuerdos {archivos: [audio] o texto, segundos} → resumen, acuerdos[], pendientes[]
+ *   responder {texto, documento} → respuesta, citas[]     revisar {texto, documento: reglas, autor: iaId} → calificacion, problemas[]
+ *   parecidos {lista, texto} → parejas[] o parecidos[]    publicacion {url, tipo: 'cifras'} → texto o vistas, reacciones…
+ *   traducir {texto, de, a} · moderar {texto} · entidades {texto} · grafica {tabla, titulo, forma} · diagrama {texto} · mapa {texto}
+ *   oficial con banco: 'BANXICO' | 'BM' | 'CAMBIO' y serie    transcribir trae también «subtitulos» para el video
+ *   humanizar {texto, documento: textos de quien firma} → texto (tipo: 'sencillo' lo explica en 5 viñetas)
+ *   animacion {tabla o lista o texto, titulo, forma: 'vertical', tipo: 'lineas'} → html que se reproduce y se baja como video
+ *   archivo {texto con #, -, |tabla|, titulo, tipo: 'word'|'presentacion'|'pdf'} → archivo (b64), mime, nombre
+ *   comparar {documento: antes, texto: después} → cambios[]     coherencia {documentos: [{nombre, texto}]} → contradicciones[]
+ *   respaldar {texto, documento: fuentes} → frases[] con cita    reactivos {documento, total, sistema: para quién} → reactivos[]
+ *   revisar con rubro: 'discurso'|'novedad'|'electoral'|'claridad'|'encuesta'|'foda'|'platica'      citas {texto: tema} → citas[]
+ *   columnas {lista: encabezados, temas: campos} → mapa[]        novedades {url, documento: lo de la última vez} → cambio, resumen, actual
+ *   practica {archivos: [audio], segundos} → porMinuto, pausas, muletillas[]      video {archivos: [mp4], texto: guion, sinDatos: true} → fallas[]
+ *   musica {texto, tipo: 'efectos', segundos} → audios[] · dof {texto} → notas[] · clima {texto o lat, lon} → meses[] · pantalla {url, forma} → imagen, fallas[]
+ * Para quitar nombres y domicilios antes de mandar: var s = centralSinNombres_(texto); mandar s.texto; al volver, centralConNombres_(r.texto, s).
+ * «sinDatos: true» lo pone la app solo cuando el archivo no trae datos de ciudadanos: credenciales y padrones no se mandan.
+ * Antes de mandar, la app quita nombres y domicilios de personas. CURP, RFC, teléfonos y correos los tapa la Central.
+ * Permisos de Google que usa: Drive y conexiones externas (las apps del CID ya los tienen).
+ */
+var CENTRAL_DIRECCION_ID = '1Dq02SBKN-8-62q_pusw5BPSTgsd4qK8T'; // archivo del CID con la dirección de la Central (no es secreto)
+var CENTRAL_URL = '';                       // opcional: solo para cuentas que no pueden leer ese archivo
+var CENTRAL_CID = '';                       // opcional: cuenta del CID, en el mismo caso
+
+function centralPedir_(o) {
+  var app = String(o.app || ''), pr = PropertiesService.getScriptProperties();
+  var cuerpo = { accion: 'pedir', pedido: o.pedido || Utilities.getUuid() }, fin = Date.now() + (o.espera || (/^(investigar|validar|analizar|tablero|documento|ver|fondo|mejora|publicacion|revisar|responder|acuerdos|comentarios|parecidos|humanizar|animacion|archivo|comparar|coherencia|respaldar|reactivos|citas|columnas|novedades|practica|video|clima|pantalla)$/.test(o.oficio) ? 300 : 150)) * 1000, altas = 0;
+  ['texto', 'sistema', 'json', 'temperatura', 'maximo', 'archivos', 'calidad', 'prioridad', 'datos', 'oficio', 'voz', 'tabla', 'titulo', 'url', 'segundos', 'ancho', 'alto', 'color', 'color2', 'tipo', 'forma', 'sitio', 'desde', 'fuente', 'estilo', 'indicador', 'area', 'banco', 'solo', 'serie', 'pais', 'de', 'a', 'lista', 'temas', 'documento', 'autor', 'sinDatos', 'documentos', 'rubro', 'total', 'lat', 'lon'].forEach(function (k) { if (o[k] !== undefined) cuerpo[k] = o[k]; });
+  var r = { ok: false, codigo: 'sin_conexion', mensaje: 'La Central no contestó.', reintentarEn: 60 };
+  while (Date.now() < fin - 3000) {
+    if (!pr.getProperty('CENTRAL_PERMISO')) {
+      var a = centralAlta_(app);
+      if (!a.ok || a.estado !== 'activa') return { ok: false, codigo: a.estado || a.codigo || 'alta', mensaje: a.mensaje, reintentarEn: a.reintentarEn || 600 };
+      altas++;
+    }
+    var seg = Math.max(5, Math.floor((fin - Date.now()) / 1000));
+    cuerpo.permiso = pr.getProperty('CENTRAL_PERMISO'); cuerpo.espera = Math.max(10, seg - 10);
+    r = centralLlamar_(cuerpo, seg);
+    if (r.ok) {
+      if (o.json) { try { r.datos = JSON.parse(r.texto); } catch (e) { return { ok: false, codigo: 'vacia', mensaje: 'La IA no contestó en el formato pedido.', reintentarEn: 60 }; } }
+      return r;
+    }
+    if (r.codigo === 'permiso' && !altas) { pr.deleteProperty('CENTRAL_PERMISO'); continue; }        // se perdió el permiso: se pide otro
+    var espera = r.codigo === 'en_proceso' || r.codigo === 'sin_conexion' ? 5 : r.codigo === 'ocupada' || r.codigo === 'agotado' || r.codigo === 'caidas' ? r.reintentarEn : 0;
+    if (!espera || espera > 65 || Date.now() + espera * 1000 > fin - 8000) return r;
+    Utilities.sleep(espera * 1000);                                                                 // mismo «pedido»: no se cobra dos veces
+  }
+  return r;
+}
+
+/** Da de alta la app sola. La Central reconoce la cuenta por el dueño del archivo; aquí solo va la huella del permiso. */
+function centralAlta_(app) {
+  var d = centralDireccion_(), permiso = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), f = null;
+  if (!d.central) return { ok: false, codigo: 'apagada', mensaje: 'La Central todavía no está encendida.', reintentarEn: 3600 };
+  var huella = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, permiso, Utilities.Charset.UTF_8)).replace(/=+$/, '');
+  try {
+    f = DriveApp.createFile('Central de IA · alta · ' + app + '.json', JSON.stringify({ app: app, huella: huella }), 'application/json');
+    f.setDescription('central-ia ' + huella);
+    if (d.cid && f.getOwner().getEmail().toLowerCase() !== d.cid.toLowerCase()) f.addViewer(d.cid);
+    var r = centralLlamar_({ accion: 'alta', app: app, permiso: permiso, archivo: f.getId() }, 40);
+    if (r.ok) PropertiesService.getScriptProperties().setProperty('CENTRAL_PERMISO', permiso);
+    return r;
+  } catch (e) {
+    return { ok: false, codigo: 'alta', mensaje: 'No se pudo conectar la app con la Central.', reintentarEn: 600 };
+  } finally { if (f) try { f.setTrashed(true); } catch (e) {} }
+}
+
+function centralDireccion_() {
+  var c = CacheService.getScriptCache(), d = c.get('central:dir');
+  if (d) return JSON.parse(d);
+  var o = { central: CENTRAL_URL, cid: CENTRAL_CID };
+  if (!o.central) try { o = JSON.parse(DriveApp.getFileById(CENTRAL_DIRECCION_ID).getBlob().getDataAsString('UTF-8')); } catch (e) {}
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(o.central || '')) return {};
+  c.put('central:dir', JSON.stringify(o), 1800);
+  return o;
+}
+
+function centralLlamar_(cuerpo, seg) {
+  try {
+    var r = UrlFetchApp.fetch(centralDireccion_().central, { method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo), muteHttpExceptions: true, timeoutSeconds: seg });
+    if (r.getResponseCode() === 200) return JSON.parse(r.getContentText());
+  } catch (e) {}
+  return { ok: false, codigo: 'sin_conexion', mensaje: 'La Central no contestó.', reintentarEn: 60 };
+}
+
+/* ---------- Pedidos para después ----------
+ * Si no hay IA, la app guarda una referencia corta (su propio folio, nunca el texto) y el nombre de la función que sabe rehacerlo.
+ * La función recibe la referencia y contesta true si ya quedó. El reloj que la app ya tiene llama a centralPendientes_().
+ */
+function centralDespues_(funcion, referencia, seg) {
+  var l = LockService.getScriptLock(); l.waitLock(10000);
+  try {
+    var pr = PropertiesService.getScriptProperties(), p = JSON.parse(pr.getProperty('CENTRAL_PENDIENTES') || '[]'), ref = String(referencia).slice(0, 80);
+    p = p.filter(function (x) { return x.f !== funcion || x.r !== ref; });
+    p.push({ f: funcion, r: ref, t: Date.now() + (seg || 600) * 1000, n: 0 });
+    pr.setProperty('CENTRAL_PENDIENTES', JSON.stringify(p.slice(-50)));
+  } finally { l.releaseLock(); }
+}
+
+function centralPendientes_(funciones) {
+  var pr = PropertiesService.getScriptProperties(), toca = null, l = LockService.getScriptLock();
+  function lista() { return JSON.parse(pr.getProperty('CENTRAL_PENDIENTES') || '[]'); }
+  if (!l.tryLock(2000)) return 0;
+  try {                                                        // se aparta uno para que dos relojes no hagan el mismo
+    var p = lista(); toca = p.filter(function (x) { return x.t <= Date.now(); })[0];
+    if (!toca) return p.length;
+    toca.t = Date.now() + 900000 * ++toca.n; pr.setProperty('CENTRAL_PENDIENTES', JSON.stringify(p));
+  } finally { l.releaseLock(); }
+  var bien = false; try { bien = funciones[toca.f](toca.r) === true; } catch (e) { console.error(String(e.message || e)); }
+  if (bien || toca.n >= 20) {
+    l.waitLock(10000);
+    try { pr.setProperty('CENTRAL_PENDIENTES', JSON.stringify(lista().filter(function (x) { return x.f !== toca.f || x.r !== toca.r; }))); } finally { l.releaseLock(); }
+  }
+  return lista().length;
+}
+
+/**
+ * Quita nombres y domicilios aquí mismo, en la cuenta de la app: no llama a nadie. Reconoce nombres mexicanos comunes, «C. Fulano de Tal» y calles.
+ * Ayuda, pero no garantiza: un nombre raro puede pasar. Para padrones y expedientes la regla sigue siendo no mandar.
+ * propios: lista de nombres que la app ya conoce (los de su hoja), y esos se quitan siempre. dejar: nombres públicos que sí deben ir.
+ */
+var CENTRAL_PILA_ = 'jose|juan|maria|guadalupe|francisco|antonio|jesus|miguel|pedro|alejandro|manuel|margarita|rosa|javier|carlos|luis|fernando|ricardo|roberto|jorge|eduardo|raul|sergio|rafael|daniel|david|arturo|alberto|enrique|martin|marco|marcos|oscar|victor|hector|gerardo|mario|ramon|ruben|armando|gabriel|adrian|alfredo|felipe|gustavo|salvador|angel|andres|pablo|cesar|hugo|ivan|omar|edgar|diego|alfonso|agustin|ernesto|gilberto|guillermo|ignacio|ismael|israel|jaime|joaquin|julio|leonardo|leticia|lorena|lucia|luz|martha|marta|monica|norma|patricia|petra|raquel|rebeca|rocio|sandra|silvia|sofia|sonia|susana|teresa|veronica|veronika|virginia|yolanda|adriana|alejandra|alicia|ana|andrea|angelica|araceli|aurora|beatriz|blanca|brenda|carmen|carolina|catalina|cecilia|claudia|concepcion|consuelo|cristina|daniela|diana|dolores|edith|elena|elizabeth|elsa|elvira|erika|esperanza|estela|esther|eva|fernanda|gabriela|gloria|graciela|irma|isabel|jessica|josefina|juana|julia|karina|karla|laura|lidia|liliana|lourdes|magdalena|mariana|maribel|maricela|marisol|mercedes|miriam|nancy|nora|ofelia|olga|paola|pilar|reyna|rosario|socorro|valeria|vanessa|ximena|yesenia|abel|abraham|alan|aldo|benito|benjamin|bernardo|cristian|christian|cristobal|domingo|efrain|emilio|emmanuel|erick|esteban|eugenio|fabian|federico|felix|fidel|genaro|gonzalo|gregorio|heriberto|horacio|humberto|isaac|isidro|jacobo|joel|jonathan|josue|kevin|leonel|lorenzo|lucio|mateo|mauricio|moises|nicolas|octavio|orlando|osvaldo|oswaldo|porfirio|ramiro|rene|rigoberto|rodolfo|rodrigo|rogelio|roman|samuel|santiago|santos|saul|sebastian|simon|tomas|ulises|valentin|vicente';
+var CENTRAL_APELLIDOS_ = 'hernandez|garcia|martinez|lopez|gonzalez|rodriguez|perez|sanchez|ramirez|cruz|flores|gomez|morales|vazquez|vasquez|reyes|jimenez|torres|diaz|gutierrez|ruiz|mendoza|aguilar|ortiz|moreno|castillo|romero|alvarez|mendez|chavez|rivera|juarez|ramos|dominguez|herrera|medina|castro|vargas|guzman|velazquez|munoz|rojas|salazar|contreras|luna|bautista|ortega|garza|cortes|soto|guerrero|estrada|rios|alvarado|delgado|carrillo|cervantes|leon|pena|vega|sandoval|campos|santiago|nava|fuentes|nunez|solis|silva|pineda|rosas|cabrera|lara|meza|mejia|maldonado|valdez|valencia|navarro|acosta|padilla|espinoza|espinosa|miranda|molina|robles|ibarra|fernandez|cuevas|trejo|cardenas|avila|serrano|marquez|corona|ayala|tlatelpa|tecuapetla|xicotencatl|cuautle|toxqui|tepale|coyotl|tecpanecatl|popoca|tototzintle|zempoaltecatl|cuatlaxahue|tlapale|teutle|xochitl|cuahuey|tochimani|tlacuilo|quechol|chiquito|sarmiento|barrios|zamora|tellez|galicia|huerta|osorio|palacios|pacheco|rangel|salas|santos|tapia|toledo|trujillo|uribe|varela|villegas|villanueva|zarate|zavala|zepeda';
+function centralSinNombres_(texto, propios, dejar) {
+  var t = String(texto || ''), L = [], pl = {}, ap = {}, si = {}; CENTRAL_PILA_.split('|').forEach(function (x) { pl[x] = 1; }); CENTRAL_APELLIDOS_.split('|').forEach(function (x) { ap[x] = 1; });
+  function ll(x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } (dejar || []).forEach(function (x) { si[ll(x)] = 1; });
+  function pon(x, que) { var i = L.indexOf(x); if (i < 0) { L.push(x); i = L.length - 1; } return '[' + que + '_' + (i + 1) + ']'; }
+  (propios || []).filter(function (x) { return String(x).trim().length > 3 && !si[ll(x)]; }).sort(function (a, b) { return b.length - a.length; }).forEach(function (x) { t = t.replace(new RegExp(String(x).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'), function (y) { return pon(y, 'PERSONA'); }); });
+  t = t.replace(/\b(?:calle|av\.?|avenida|priv\.?|privada|cerrada|andador|prolongaci[oó]n|boulevard|blvd\.?|carretera|camino|domicilio(?: en)?:?)\s+[^,;\n.]{2,60}?\s*(?:#|n[uú]m(?:ero|\.)?|no\.)?\s*\d+(?:\s*-?\s*[A-Z]\b)?(?:\s*,?\s*(?:int(?:erior|\.)?)\s*\w+)?/gi, function (y) { return pon(y, 'DOMICILIO'); });
+  var W = '[A-ZÁÉÍÓÚÑ](?:[a-záéíóúñü]+|[A-ZÁÉÍÓÚÑ]+)';
+  t = t.replace(new RegExp('(?:\\b(?:C|Sr|Sra|Srta|Lic|Ing|Dr|Dra|Mtro|Mtra|Profr?|Profra)\\.\\s*|\\b(?:ciudadan[oa]|señora?|señorita|vecin[oa]|doña?)\\s+)?' + W + '(?:\\s+(?:(?:de|del|la|las|los|y)\\s+)*' + W + ')*', 'g'), function (y) {
+    if (si[ll(y)]) return y; var p = ll(y).split(/\s+/), con = /^(?:(?:C|Sr|Sra|Srta|Lic|Ing|Dr|Dra|Mtro|Mtra|Profr?|Profra)\.|(?:ciudadan|señor|vecin|doñ|don ))/i.test(y), a = p.filter(function (x) { return pl[x]; }).length, b = p.filter(function (x) { return ap[x]; }).length;
+    if (Object.keys(si).some(function (x) { return ll(y).indexOf(x) >= 0; })) return y;
+    return (con && p.length > 1) || (a && b) || b > 1 || a > 1 ? pon(y, 'PERSONA') : y;
+  });
+  return { texto: t, quitados: L.length, lista: L };
+}
+/** Regresa los nombres a su lugar. La lista nunca sale de la app. */
+function centralConNombres_(texto, s) { return String(texto || '').replace(/\[(?:PERSONA|DOMICILIO)_(\d+)\]/g, function (y, n) { return s.lista[n - 1] === undefined ? y : s.lista[n - 1]; }); }
