@@ -47,7 +47,7 @@ rewrites.push({ source: '**', destination: '/index.html' });
 const hosting = [{ target: UNICO, public: 'publico/' + UNICO, cleanUrls: true, rewrites,
   headers: [{ source: '**', headers: SEGURIDAD.concat([{ key: 'Cache-Control', value: 'no-cache' }]) },
     { source: '/img/**', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] }] }];
-const targets = { [UNICO]: [UNICO] };
+const targets = {}; /* cid-padron vive en el proyecto cid-enlaces-2 (cid-enlaces llegó al tope de 36 sitios, 2-ene-2027) */
 
 // 2) Sitios viejos (solo los renglones que traen «sitio»)
 for (const s of sitios.filter(x => x.sitio)) {
@@ -63,5 +63,5 @@ for (const s of sitios.filter(x => x.sitio)) {
 }
 fs.writeFileSync(path.join(aqui, 'firebase.json'), JSON.stringify({ hosting }, null, 2) + '\n');
 fs.writeFileSync(path.join(aqui, '.firebaserc'), JSON.stringify({ projects: { default: 'cid-enlaces' },
-  targets: { 'cid-enlaces': { hosting: targets } } }, null, 2) + '\n');
+  targets: { 'cid-enlaces': { hosting: targets }, 'cid-enlaces-2': { hosting: { [UNICO]: [UNICO] } } } }, null, 2) + '\n');
 console.log('Listo: ' + lista.map(r => ORIGEN + '/' + r + '/').concat(sitios.filter(x => x.sitio).map(s => 'https://' + s.sitio + '.web.app')).join(', '));

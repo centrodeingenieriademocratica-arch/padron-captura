@@ -25,13 +25,13 @@ Se hace en computadora, una sola vez.
 
 Un solo sitio para todos: `https://cid-padron.web.app/<municipio>/`. La app del ayuntamiento se abre dentro de esa página, así que el celular muestra la dirección del Centro, con el ícono del Padrón y su título al mandarla por WhatsApp. Enlace personal: `https://cid-padron.web.app/atlixco/ana-<código>`. Cada municipio tiene su propio manifiesto, así que «Agregar a pantalla de inicio» instala «Padrón» con el ícono marino (sección 10); instalada, abre con el último enlace válido de ese celular.
 
-- Sitio en el proyecto de Firebase «cid-enlaces» (cuenta del CID). Se arma con `node plataforma/enlaces/armar.js`; los íconos salen de `plataforma/enlaces/img/padron-icono.svg` con `node plataforma/enlaces/iconos.js`.
+- Publicado el 2-ene-2027. Sitio en el proyecto de Firebase «cid-enlaces-2» (cuenta del CID; «cid-enlaces» llegó al tope de 36 sitios). Se arma con `node plataforma/enlaces/armar.js`; los íconos salen de `plataforma/enlaces/img/padron-icono.svg` con `node plataforma/enlaces/iconos.js`.
 - Los sitios viejos por ayuntamiento (`cid-padron-atlixco.web.app`) se siguen publicando igual: los enlaces ya entregados no cambian de dirección.
 - La portada `https://cid-padron.web.app/` no lista ayuntamientos ni enlaces.
 
 Publicar (lo hace Claude desde la PC de Javier, con su sesión de Firebase ya iniciada; Javier no hace nada):
-1. Una sola vez: `firebase hosting:sites:create cid-padron --project cid-enlaces`.
-2. Desde `plataforma/enlaces`: `node armar.js` y `firebase deploy --only hosting`.
+1. Ya hecho: sitio `cid-padron` creado en `cid-enlaces-2`.
+2. Desde `plataforma/enlaces`: `node armar.js` y `firebase deploy --only hosting:cid-padron --project cid-enlaces-2`. Los sitios viejos: `firebase deploy --only hosting:<sitio> --project cid-enlaces`.
 3. Probar en el celular `https://cid-padron.web.app/<municipio>/` con un enlace de prueba.
 
 ## Guía por ayuntamiento (una sola sentada)
