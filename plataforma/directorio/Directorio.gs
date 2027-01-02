@@ -1,40 +1,53 @@
 /*
  * Padrón · Directorio de municipios (Google Apps Script en la cuenta del CID)
- * Copia de la Pieza común 1.2 de Timón (servidor/Directorio.gs, 25-nov-2026), con los nombres del padrón.
+ * Copia de la Pieza común de Timón (servidor/Directorio.gs, con la entrada con Google del 2-dic-2026), con los nombres del padrón.
  * © Centro de Ingeniería Democrática. Todos los derechos reservados.
  *
  * Opción B del estándar del Arquitecto (todo en Google). Es el respaldo aceptado para que Padrón · Mando vea la lista de
- * municipios: un Apps Script en la cuenta del CID con permiso de Drive SOLO PARA LEER, protegido con la clave de directorio.
+ * municipios: un Apps Script en la cuenta del CID con permiso de Drive SOLO PARA LEER.
+ * Acceso con la cuenta de Google (2-dic-2026, decisión de Javier): ya no hay clave de directorio ni PIN.
+ *   · Implementación «Entrar» (Acceso: solo yo): Google pide entrar con la cuenta del CID; si es ella, da un pase de un solo uso
+ *     (2 minutos) y regresa a Padrón · Mando, que lo cambia por una sesión de 30 días guardada solo en ese celular.
+ *   · Implementación pública (Acceso: cualquier usuario): Padrón · Mando le habla con su sesión. Sin sesión válida no ve nada.
+ *   · El directorio guarda solo la huella del pase y de cada sesión (máximo 5). «cerrarSesiones» las borra todas.
  * Permisos que pide (y nada más):
  *   · drive.readonly  → leer los archivos de registro que cada municipio comparte con el CID y las versiones de la maestra.
  *   · drive.file      → crear y cambiar SOLO lo que este script crea: la carpeta «CID · Maestra / Padrón», su «Padrón · vigente.json»
  *                       y a quién se le comparte esa carpeta (solo lectura). No puede tocar ningún otro archivo del CID.
  *   · script.external_request → hablar con la API de Drive.
+ *   · userinfo.email  → saber si quien entra es la cuenta del CID (solo en la implementación «Entrar»).
  * No guarda datos de municipios: la lista se arma cada vez con los registros que viven en el Drive de cada municipio.
- * La clave de directorio NO se guarda: solo su huella. La pone el dueño desde Padrón · Mando (ver «nuevaClaveDeDirectorio»).
  *
  * Puesta en marcha (una vez, en la cuenta del CID; ver plataforma/INSTALAR.md, «App de mando»):
  *   1. Proyecto nuevo de Apps Script «Padrón · Directorio»; pega este archivo y plataforma/directorio/appsscript.json.
- *   2. Ejecuta «instalarDirectorio» y acepta los permisos (crea la carpeta y abre 30 minutos para poner la clave de directorio).
- *   3. Implementar → Nueva implementación → Aplicación web (Ejecutar como: yo · Acceso: cualquier usuario). Su …/exec va en plataforma/mando/config.js.
- *   4. Abre Padrón · Mando: te pedirá crear tu clave de directorio y tu PIN.
+ *      En «Servicios» agrega «Drive API» (así queda encendida la API de Drive del proyecto).
+ *   2. Ejecuta «instalarDirectorio» y acepta los permisos (crea la carpeta de la maestra).
+ *   3. Implementar → Nueva implementación → Aplicación web, dos veces:
+ *      · pública  (Ejecutar como: yo · Acceso: cualquier usuario): su …/exec va en PADRON_DIRECTORIO de plataforma/mando/config.js.
+ *      · «Entrar» (Ejecutar como: yo · Acceso: solo yo):           su …/exec va en PADRON_DIRECTORIO_ENTRAR.
+ *   4. Abre Padrón · Mando y toca «Entrar con Google».
  *
  * Acciones (POST con JSON):
- *   {a:'estado'}                         ¿hay clave? ¿está abierta la ventana para ponerla?
- *   {a:'fijarClave', nueva}              solo con la ventana abierta y sin clave.
- *   {a:'lista', clave}                   municipios (de sus registros), versiones de la maestra, vigente, accesos y bitácora.
- *   {a:'agregar', clave, cuenta}         comparte la carpeta de la maestra (solo lectura) con la cuenta de Google de un municipio.
- *   {a:'quitarAcceso', clave, cuenta}    le quita ese acceso.
- *   {a:'vigente', clave, version}        cambia la versión vigente (publicar o volver a una anterior).
- *   {a:'ocultar'|'mostrar', clave, id}   oculta o vuelve a mostrar un municipio en la lista.
- *   {a:'anotar', clave, texto}           deja una línea en la bitácora de mando.
+ *   {a:'estado'}                         responde {google:true} (Mando entra con Google).
+ *   {a:'canjear', pase}                  cambia el pase de un solo uso por una sesión.
+ *   {a:'lista', ses}                     municipios (de sus registros), versiones de la maestra, vigente, accesos y bitácora.
+ *   {a:'agregar', ses, cuenta}           comparte la carpeta de la maestra (solo lectura) con la cuenta de Google de un municipio.
+ *   {a:'quitarAcceso', ses, cuenta}      le quita ese acceso.
+ *   {a:'vigente', ses, version}          cambia la versión vigente (publicar o volver a una anterior).
+ *   {a:'ocultar'|'mostrar', ses, id}     oculta o vuelve a mostrar un municipio en la lista.
+ *   {a:'anotar', ses, texto}             deja una línea en la bitácora de mando.
+ *   {a:'salir', ses}                     cierra esa sesión.
  */
 var CARPETA_NOMBRE_ = 'CID · Maestra / Padrón', VIGENTE_ = 'Padrón · vigente.json', REGISTRO_ = 'Padrón · registro.json';
 var DRIVE_ = 'https://www.googleapis.com/drive/v3/', SUBIR_ = 'https://www.googleapis.com/upload/drive/v3/';
 var EXEC_RE_ = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
 var CORREO_RE_ = /^[^\s@'"<>]+@[^\s@'"<>]+\.[a-z]{2,}$/i;
+var PAGINA_MANDO_ = 'https://cid-padron-mando.web.app/', SESION_DIAS_ = 30, SESIONES_MAX_ = 5, PASE_MS_ = 2 * 60000;
 
-function doGet() { return sal_({ok: true, app: 'Directorio del Padrón'}); }
+function doGet(e) {
+  if (e && e.parameter && e.parameter.entrar) return entrar_();
+  return sal_({ok: true, app: 'Directorio del Padrón'});
+}
 function doPost(e) {
   var b; try { b = JSON.parse(e.postData.contents); } catch (x) { return sal_({ok: false}); }
   try { return sal_(atender_(b)); } catch (err) { console.error(err); return sal_({ok: false, error: 'directorio'}); }
@@ -44,10 +57,11 @@ function props_() { return PropertiesService.getScriptProperties(); }
 
 function atender_(b) {
   var a = String(b.a || '');
-  if (a === 'estado') return {ok: true, clave: !!props_().getProperty('HUELLA_DIR'), ventana: ventana_()};
-  if (a === 'fijarClave') return fijarClave_(b);
+  if (a === 'estado') return {ok: true, google: true};
+  if (a === 'canjear') return canjear_(b);
   if (!limite_('dir', 120)) return {ok: false, error: 'Demasiados intentos. Espera un rato.'};
-  if (!claveBuena_(b.clave)) { Utilities.sleep(1500); return {ok: false, claveMala: true}; }
+  if (!sesionBuena_(b.ses)) { Utilities.sleep(1500); return {ok: false, sesionMala: true}; }
+  if (a === 'salir') { quitarSesion_(b.ses); return {ok: true}; }
   if (a === 'lista') return lista_();
   if (a === 'agregar') return agregar_(String(b.cuenta || '').trim().toLowerCase());
   if (a === 'quitarAcceso') return quitarAcceso_(String(b.cuenta || '').trim().toLowerCase());
@@ -57,39 +71,56 @@ function atender_(b) {
   return {ok: false};
 }
 
-/* ---------- clave de directorio: solo su huella ---------- */
+/* ---------- entrada con la cuenta de Google: pase de un solo uso → sesión (solo se guardan huellas) ---------- */
 function huella_(t, sal) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(sal || '') + '|' + t, Utilities.Charset.UTF_8)); }
 function igual_(a, b) { a = String(a || ''); b = String(b || ''); if (!a || a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
-function claveBuena_(c) { var p = props_(), h = p.getProperty('HUELLA_DIR'); return !!(h && c && String(c).length >= 12 && igual_(huella_(String(c), p.getProperty('SAL_DIR')), h)); }
-function ventana_() { return Number(props_().getProperty('VENTANA_DIR') || 0) > Date.now(); }
 function limite_(k, max) { var c = CacheService.getScriptCache(), kk = k + '_' + Math.floor(Date.now() / 36e5), n = Number(c.get(kk) || 0) + 1; c.put(kk, String(n), 3700); return n <= max; }
-function fijarClave_(b) {
-  if (!limite_('fijar', 20)) return {ok: false, error: 'Demasiados intentos. Espera un rato.'};
-  var n = String(b.nueva || ''); if (n.length < 12 || n.length > 200) return {ok: false, error: 'La clave debe tener al menos 12 letras o números.'};
+function ficha_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); } // 64 letras al azar
+/* Es la cuenta del CID (la dueña del script) quien abre la implementación «Entrar»? Con «Acceso: solo yo» Google ya lo exige; se revisa otra vez aquí. */
+function esDueno_() {
+  try { var a = String(Session.getActiveUser().getEmail() || '').toLowerCase(), f = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); return !!a && a === f; } catch (e) { return false; }
+}
+function entrar_() {
+  var pagina = function (cuerpo) {
+    return HtmlService.createHtmlOutput('<div style="font-family:system-ui,sans-serif;text-align:center;padding:48px 16px;color:#132a4e"><h2 style="margin:0 0 12px">Padrón · Mando</h2>' + cuerpo + '</div>')
+      .setTitle('Padrón · Mando').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  };
+  if (!esDueno_()) return pagina('<p>Solo la cuenta de Google del CID puede abrir Padrón · Mando.</p>');
+  var pase = ficha_();
+  props_().setProperty('PASE_DIR', JSON.stringify({h: huella_(pase, 'pase'), hasta: Date.now() + PASE_MS_}));
+  return pagina('<p>Listo, ya comprobé tu cuenta de Google.</p><a href="' + PAGINA_MANDO_ + '#pase=' + pase + '" target="_top" style="display:inline-block;margin-top:8px;background:#1aae7a;color:#fff;padding:14px 24px;border-radius:12px;text-decoration:none;font-weight:700">Entrar a Padrón · Mando</a>');
+}
+function sesiones_() { var L = []; try { L = JSON.parse(props_().getProperty('SESIONES') || '[]'); } catch (e) { L = []; } return L.filter(function (s) { return s && s.hasta > Date.now(); }); }
+function canjear_(b) {
+  if (!limite_('canjear', 30)) return {ok: false, error: 'Demasiados intentos. Espera un rato.'};
+  var pase = String(b.pase || ''), ses = '';
+  if (!/^[a-f0-9]{64}$/.test(pase)) return {ok: false, paseMalo: true};
   var lk = LockService.getScriptLock(); lk.waitLock(20000);
   try {
-    var p = props_(); if (p.getProperty('HUELLA_DIR') || !ventana_()) return {ok: false, cerrada: true};
-    var sal = Utilities.getUuid(); p.setProperty('SAL_DIR', sal); p.setProperty('HUELLA_DIR', huella_(n, sal)); p.deleteProperty('VENTANA_DIR');
+    var p = props_(), x = null; try { x = JSON.parse(p.getProperty('PASE_DIR') || 'null'); } catch (e) { x = null; }
+    if (!x || !(x.hasta > Date.now()) || !igual_(huella_(pase, 'pase'), x.h)) return {ok: false, paseMalo: true};
+    p.deleteProperty('PASE_DIR'); // un solo uso
+    ses = ficha_();
+    var L = sesiones_(); L.push({h: huella_(ses, 'ses'), hasta: Date.now() + SESION_DIAS_ * 864e5}); L = L.slice(-SESIONES_MAX_);
+    p.setProperty('SESIONES', JSON.stringify(L));
   } finally { lk.releaseLock(); }
-  anotar_('Se puso la clave de directorio');
-  return {ok: true};
+  anotar_('Entrada a Padrón · Mando con la cuenta de Google');
+  return {ok: true, ses: ses};
 }
-/* Se corre en el editor: borra la clave de directorio y abre 15 minutos para que Padrón · Mando ponga una nueva. */
-function nuevaClaveDeDirectorio() {
-  var p = props_(); p.deleteProperty('HUELLA_DIR'); p.deleteProperty('SAL_DIR'); p.setProperty('VENTANA_DIR', String(Date.now() + 15 * 60000));
-  anotar_('Se abrió clave de directorio nueva (15 min)');
-  Logger.log('Listo. Tienes 15 minutos para abrir Padrón · Mando y escribir la clave de directorio nueva.');
-}
+function sesionBuena_(s) { s = String(s || ''); if (!/^[a-f0-9]{64}$/.test(s)) return false; var h = huella_(s, 'ses'); return sesiones_().some(function (x) { return igual_(x.h, h); }); }
+function quitarSesion_(s) { var h = huella_(String(s || ''), 'ses'); props_().setProperty('SESIONES', JSON.stringify(sesiones_().filter(function (x) { return !igual_(x.h, h); }))); anotar_('Salida de Padrón · Mando'); }
+/* Se corre en el editor si se pierde un celular: cierra todas las sesiones (cada aparato vuelve a entrar con Google). */
+function cerrarSesiones() { var p = props_(); p.deleteProperty('SESIONES'); p.deleteProperty('PASE_DIR'); anotar_('Se cerraron todas las sesiones de Padrón · Mando'); Logger.log('Listo: todas las sesiones de Padrón · Mando quedaron cerradas.'); }
 function instalarDirectorio() {
   var p = props_();
   if (!p.getProperty('CARPETA')) {
     var f = api_('post', 'files', {fields: 'id'}, {name: CARPETA_NOMBRE_, mimeType: 'application/vnd.google-apps.folder'});
     p.setProperty('CARPETA', f.id);
   }
-  if (!p.getProperty('HUELLA_DIR')) { p.setProperty('VENTANA_DIR', String(Date.now() + 30 * 60000)); anotar_('Se abrió la ventana para la primera clave de directorio (30 min)'); } // estándar 18-nov: máx. 30 min, se cierra con el primer uso
+  ['HUELLA_DIR', 'SAL_DIR', 'VENTANA_DIR'].forEach(function (k) { p.deleteProperty(k); }); // restos de la clave de directorio (antes del 2-dic)
   anotar_('Directorio instalado');
   Logger.log('Carpeta de la maestra: ' + p.getProperty('CARPETA') + ' (el cargador del padrón la leerá de aquí cuando la maestra pase al Drive del CID).');
-  Logger.log('Ahora: Implementar → Aplicación web, y abre Padrón · Mando para poner tu clave de directorio en menos de 30 minutos (si se pasa, ejecuta «nuevaClaveDeDirectorio»).');
+  Logger.log('Ahora: Implementar → Aplicación web dos veces (pública y «Entrar», solo yo) y pon sus direcciones en plataforma/mando/config.js.');
 }
 
 /* ---------- API de Drive (con el permiso propio del script) ---------- */
@@ -116,14 +147,15 @@ function carpeta_() { var c = props_().getProperty('CARPETA'); if (!c) throw new
 function lista_() {
   var ocultos = JSON.parse(props_().getProperty('OCULTOS') || '[]'), mun = [], carpeta = carpeta_();
   var accesos = permisos_(carpeta).filter(function (p) { return p.role === 'reader' && p.type === 'user'; }).map(function (p) { return String(p.emailAddress || '').toLowerCase(); });
-  buscar_("name = '" + REGISTRO_ + "' and sharedWithMe = true and trashed = false", 'id,owners(emailAddress),modifiedTime').forEach(function (f) {
+  /* Registros compartidos por cada municipio y, además, el del municipio original, que corre en la misma cuenta del CID (es su dueña). */
+  buscar_("name = '" + REGISTRO_ + "' and (sharedWithMe = true or 'me' in owners) and trashed = false", 'id,owners(emailAddress,me),modifiedTime').forEach(function (f) {
     var d; try { d = JSON.parse(api_('get', 'files/' + f.id, {alt: 'media'})); } catch (e) { return; }
-    var dueno = ((f.owners || [])[0] || {}).emailAddress || '';
+    var dueno = ((f.owners || [])[0] || {}).emailAddress || '', propio = !!((f.owners || [])[0] || {}).me;
     if (!d || d.app !== 'Padrón' || !dueno) return; // la cuenta del municipio es la dueña del registro (no se le cree al contenido)
     mun.push({id: f.id, municipio: String(d.municipio || '').slice(0, 80), cuenta: dueno, exec: EXEC_RE_.test(d.exec) ? d.exec : '',
       url: /^https:\/\/[a-z0-9.-]+(\/[A-Za-z0-9_\/-]*)?$/.test(String(d.url || '')) ? String(d.url).slice(0, 200) : '',
       version: String(d.version || '').slice(0, 10), fecha: String(d.fecha || '').slice(0, 10), clave: d.clave === 'lista' ? 'lista' : 'falta',
-      ventana: !!d.ventana, ajeno: accesos.indexOf(dueno.toLowerCase()) < 0, oculto: ocultos.indexOf(f.id) >= 0, visto: String(f.modifiedTime || '').slice(0, 10)});
+      ventana: !!d.ventana, ajeno: !propio && accesos.indexOf(dueno.toLowerCase()) < 0, oculto: ocultos.indexOf(f.id) >= 0, visto: String(f.modifiedTime || '').slice(0, 10)});
   });
   var versiones = buscar_("'" + carpeta + "' in parents and name contains 'servidor-v' and trashed = false", 'id,name,createdTime,owners(me)')
     .filter(function (f) { return (f.owners || []).some(function (o) { return o.me; }) && /^servidor-v\d+\.js$/.test(f.name); })

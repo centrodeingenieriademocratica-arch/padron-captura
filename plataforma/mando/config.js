@@ -5,3 +5,7 @@
 self.PADRON_DIRECTORIO = (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1')
   ? '/api/directorio'
   : 'PENDIENTE';
+/* Implementación «Entrar» del mismo Directorio (Acceso: solo yo): Google pide la cuenta del CID y regresa a Mando con un pase. */
+self.PADRON_DIRECTORIO_ENTRAR = (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1')
+  ? '/api/directorio/entrar'
+  : 'PENDIENTE';

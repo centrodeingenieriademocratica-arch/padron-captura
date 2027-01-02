@@ -35,3 +35,6 @@
 .bita li.alerta{color:var(--rojo)}
 .conoce summary{cursor:pointer;list-style:revert}
 .marca .lk img.t{border-radius:12px}
+
+/* «Entrar con Google» es un enlace con forma de botón */
+a.go { display: block; text-align: center; text-decoration: none; }

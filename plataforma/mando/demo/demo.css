@@ -1,0 +1,13 @@
+/* Demo de Padrón · Mando: franja de demo, guía y comentarios (paleta CID). */
+body { padding-bottom: 64px; }
+.demo-franja { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #132a4e; color: #fff; font: 600 13px Inter, system-ui, sans-serif; }
+.demo-franja span { color: #35c3ea; letter-spacing: .02em; }
+.demo-franja button { border: 0; border-radius: 999px; padding: 8px 14px; background: #1aae7a; color: #fff; font: inherit; cursor: pointer; }
+.demo-franja button:first-of-type { background: #2f9fea; }
+.demo-velo { position: fixed; inset: 0; z-index: 60; background: rgba(19, 42, 78, .55); display: flex; align-items: flex-end; justify-content: center; }
+.demo-caja { width: 100%; max-width: 680px; max-height: 88vh; overflow: auto; background: var(--sf, #fff); color: var(--fg, #132a4e); border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.demo-caja h3 { margin: 4px 0 8px; font-family: 'Bricolage Grotesque', Inter, sans-serif; }
+.demo-caja textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid #9aa6b8; padding: 10px; font: 15px Inter, system-ui, sans-serif; background: transparent; color: inherit; }
+.demo-caja .go { margin-top: 8px; }
+.demo-l { padding-left: 20px; } .demo-l li { margin: 6px 0; overflow-wrap: anywhere; }

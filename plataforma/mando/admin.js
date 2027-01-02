@@ -3,14 +3,15 @@
    · La lista de municipios la da el directorio: un Apps Script en la cuenta del CID con Drive solo para leer
      (plataforma/directorio/Directorio.gs, dirección en config.js → PADRON_DIRECTORIO). Arma la lista con el registro chico que cada
      municipio comparte con el CID. Los números de cada municipio los da SU servidor (acción «resumen»).
-   · Las claves (de directorio y de mando de cada municipio) las escribe el dueño y viven SOLO en este celular, cifradas
-     con su PIN (boveda.js). Cada municipio guarda solo la huella de su clave.
+   · Se entra con la cuenta de Google del CID (como Timón · Mando desde el 2-dic-2026): la implementación «Entrar» del directorio
+     (PADRON_DIRECTORIO_ENTRAR) da un pase de un solo uso que aquí se cambia por una sesión. La sesión y las claves de mando de
+     cada municipio viven SOLO en este celular, cifradas (boveda.js). Cada municipio guarda solo la huella de su clave.
    · Desde aquí: agregar un municipio (darle acceso de lectura a la maestra), poner su clave de mando, entrar a su vista de
      administrador, «ver como», cambiar la versión vigente (publicar o volver a una anterior) y ver la bitácora de mando.
    Reglas de la casa: sin JS dentro del HTML, todo texto pasa por esc(), botones con data-a y su función en ACC. */
 (function () {
 'use strict';
-var app = document.getElementById('app'), DIR = self.PADRON_DIRECTORIO, B = self.Boveda;
+var app = document.getElementById('app'), DIR = self.PADRON_DIRECTORIO, ENTRAR = self.PADRON_DIRECTORIO_ENTRAR || '', B = self.Boveda;
 var LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 var EXEC_RE = /^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec$/;
 var D = null, R = {}, UI = {vista: 'inicio', error: ''}, ACC = {};
@@ -24,7 +25,7 @@ function toast(t) { var e = document.createElement('div'); e.className = 'toast'
 // Id al azar de este aparato: el municipio guarda solo su huella corta (freno y bitácora de entradas).
 function dispositivo() { var d = ls('pm_d'); if (!d) { d = ''; for (var i = 0; i < 20; i++) d += 'abcdefghjkmnpqrstuvwxyz23456789'.charAt(Math.floor(Math.random() * 31)); ls('pm_d', d); } return d; }
 function post(url, o) { return fetch(url, {method: 'POST', body: JSON.stringify(o), headers: {'Content-Type': 'text/plain;charset=utf-8'}, redirect: 'follow'}).then(function (r) { return r.json(); }); }
-function dir(o) { o.clave = B.dir(); return post(DIR, o); }
+function dir(o) { o.ses = B.ses(); return post(DIR, o); }
 function idDe(m) { var x = EXEC_RE.exec(m && m.exec || ''); return x ? x[1] : ''; }
 function apiDe(m) { var id = idDe(m); return !id ? '' : LOCAL ? '/api/' + id : m.exec; }
 // Si dos registros dicen ser el mismo servidor, gana el de una cuenta con acceso a la maestra (una copia ajena no hereda la clave).
@@ -38,76 +39,28 @@ function boton(a, t, v, cls) { return '<button class="' + (cls || 'go v') + '" t
 function volver() { return boton('aInicio', 'Volver', '', 'go gris'); }
 function ocupado(b, t) { if (b) { b.disabled = true; b.textContent = t || 'Un momento…'; } }
 function dosToques(b, t) { if (b.getAttribute('data-ok') === '1') return true; b.setAttribute('data-ok', '1'); b.textContent = t || '¿Seguro? Toca otra vez'; return false; }
-var PIN = ' inputmode="numeric" pattern="[0-9]*"';
-
-/* ---------- 0. Arranque: PIN ---------- */
+/* ---------- 0. Arranque: entrar con la cuenta de Google del CID ---------- */
 function arranque() {
   if (!DIR || /PENDIENTE/.test(DIR)) return put(cab() + '<div class="vacio"><div class="em">🧭</div><h2>Falta conectar el directorio</h2><p class="mut">Hay que publicar el Apps Script «Padrón · Directorio» en la cuenta del CID y poner su dirección en config.js (plataforma/INSTALAR.md).</p></div>');
-  if (B.abierta()) return inicio();
-  if (B.existe()) return pidePin();
-  return primeraVez();
+  var m = /^#pase=([a-f0-9]{64})$/.exec(location.hash);
+  if (m) history.replaceState(null, '', location.pathname); // el pase no se queda en la dirección ni en el historial
+  B.abrir().then(function () {
+    if (m) return canjea(m[1]);
+    return B.ses() ? inicio() : entrar();
+  }, function () { put(cab() + '<div class="vacio"><div class="em">🔒</div><h2>Este navegador no deja guardar datos</h2><p class="mut">Abre Padrón · Mando en Chrome normal (no en modo incógnito).</p></div>'); });
 }
-function pidePin() {
-  put(cab() + '<div class="card"><h2>Escribe tu PIN</h2><p class="aviso">Abre las claves guardadas en este celular.</p>' + campo('f_pin', 'PIN', 'password', PIN) + err() +
-    boton('abrirPin', 'Entrar') + '<button class="link" type="button" data-a="olvidePin">Olvidé mi PIN</button></div>');
-  var e = document.getElementById('f_pin'); if (e) e.focus();
+function entrar() {
+  UI.vista = 'entrar';
+  put(cab() + '<div class="card"><h2>Entra con tu cuenta de Google</h2><p class="aviso">Padrón · Mando se abre solo con la <b>cuenta de Google del CID</b>. Si Google te lo pide, entra con ella y luego toca «Entrar a Padrón · Mando».</p>' + err() +
+    (ENTRAR && !/PENDIENTE/.test(ENTRAR) ? '<a class="go v" href="' + esc(ENTRAR) + '">Entrar con Google</a>' : '<p class="err">Falta poner la dirección «Entrar» del directorio en config.js.</p>') + '</div>');
 }
-ACC.abrirPin = function (v, b) {
-  var pin = val('f_pin'); if (!pin) return;
-  ocupado(b, 'Abriendo…');
-  B.abrir(pin).then(function (r) {
-    if (r === true) { UI.error = ''; return inicio(); }
-    if (r === 'borrada') { UI.error = 'Demasiados intentos: por seguridad se borraron las claves de este celular. Vuelve a escribirlas.'; return primeraVez(); }
-    UI.error = 'PIN equivocado. Te quedan ' + plural(r, 'intento') + '.'; pidePin();
-  });
-};
-ACC.olvidePin = function (v, b) {
-  if (!dosToques(b, 'Se borrarán las claves de este celular y las vuelves a escribir. Toca otra vez para seguir.')) return;
-  B.olvidarTodo(); UI.error = ''; primeraVez();
-};
-
-/* ---------- 1. Primera vez: clave de directorio + PIN ---------- */
-function primeraVez() {
-  put(cab() + '<div class="carga"><div class="rueda"></div><p class="mut">Revisando el directorio…</p></div>');
-  post(DIR, {a: 'estado'}).then(function (r) {
-    var nueva = !!(r && r.ok && !r.clave);
-    if (nueva && !r.ventana) return put(cab() + '<div class="card"><h2>Se cerró el tiempo para crear tu clave</h2><p class="aviso">Por seguridad, el directorio espera la clave nueva solo 30 minutos. Pídele a Claude «abre la clave del Directorio» y vuelve a esta pantalla.</p>' + boton('primeraVez', 'Ya lo hice') + '</div>');
-    UI.dirNueva = nueva;
-    put(cab() + '<div class="card"><h2>Bienvenido a Padrón · Mando</h2><p class="aviso">' + (nueva
-      ? 'Inventa la <b>clave de directorio</b> (abre la lista de municipios; al menos 12 letras o números). Nadie más la sabe: el directorio guarda solo su huella.'
-      : 'Escribe tu <b>clave de directorio</b>.') +
-      ' Después inventa un <b>PIN</b> para este celular: con él se cifran tus claves aquí.</p>' +
-      campo('f_dir', 'Clave de directorio') + (nueva ? campo('f_dir2', 'Repite la clave') : '') +
-      campo('f_pin', 'PIN nuevo (6 números o más)', 'password', PIN) + campo('f_pin2', 'Repite el PIN', 'password', PIN) +
-      err() + boton('guardaInicio', 'Guardar y entrar') + '</div>');
-  }, function () { put(cab() + '<div class="vacio"><div class="em">📶</div><h2>No pude hablar con el directorio</h2><p class="mut">Revisa tu internet.</p>' + boton('primeraVez', 'Volver a intentar', '', 'go') + '</div>'); });
+function canjea(pase) {
+  put(cab() + '<div class="carga"><div class="rueda"></div><p class="mut">Entrando…</p></div>');
+  post(DIR, {a: 'canjear', pase: pase}).then(function (r) {
+    if (!r || !r.ok) { UI.error = r && r.paseMalo ? 'Ese acceso ya se usó o venció. Vuelve a entrar con Google.' : (r && r.error) || 'No se pudo entrar.'; return entrar(); }
+    return B.ponSes(r.ses).then(function () { UI.error = ''; toast('Listo: entraste con tu cuenta de Google.'); inicio(); });
+  }, function () { UI.error = 'Sin conexión. Vuelve a intentar.'; entrar(); });
 }
-ACC.primeraVez = function () { UI.error = ''; primeraVez(); };
-ACC.guardaInicio = function (v, b) {
-  var c = val('f_dir'), p = val('f_pin');
-  UI.error = c.length < 12 ? 'La clave de directorio debe tener al menos 12 letras o números.' : UI.dirNueva && c !== val('f_dir2') ? 'Las dos claves no son iguales.'
-    : !/^\d{6,12}$/.test(p) ? 'El PIN debe ser de 6 a 12 números.' : p !== val('f_pin2') ? 'Los dos PIN no son iguales.' : '';
-  if (UI.error) return primeraVez();
-  ocupado(b, 'Guardando…');
-  (UI.dirNueva ? post(DIR, {a: 'fijarClave', nueva: c}) : post(DIR, {a: 'lista', clave: c})).then(function (r) {
-    if (!r || !r.ok) { UI.error = r && r.claveMala ? 'Esa clave de directorio no es correcta.' : r && r.cerrada ? 'El directorio ya no está esperando clave.' : (r && r.error) || 'No se pudo.'; return primeraVez(); }
-    return B.crear(p, {dir: c, mun: {}}).then(function () { UI.error = ''; toast('Listo: tus claves quedan cifradas en este celular.'); inicio(); });
-  }, function () { UI.error = 'Sin conexión. Vuelve a intentar.'; primeraVez(); });
-};
-/* Si la clave de directorio cambió (se corrió nuevaClaveDeDirectorio), se vuelve a escribir sin perder las de los municipios. */
-function pideDir() {
-  UI.vista = 'dir';
-  put(cab() + '<div class="card"><h2>Clave de directorio</h2><p class="aviso">La guardada ya no entra (¿se cambió?). Escríbela de nuevo; las claves de tus municipios se conservan.</p>' +
-    campo('f_dir', 'Clave de directorio') + err() + boton('guardaDir', 'Guardar') + '</div>');
-}
-ACC.guardaDir = function (v, b) {
-  var c = val('f_dir'); if (c.length < 12) { UI.error = 'Es más larga. Revísala.'; return pideDir(); }
-  ocupado(b, 'Revisando…');
-  post(DIR, {a: 'lista', clave: c}).then(function (r) {
-    if (!r || !r.ok) { UI.error = r && r.claveMala ? 'Esa clave de directorio no es correcta.' : 'No se pudo.'; return pideDir(); }
-    return B.ponDir(c).then(function () { UI.error = ''; inicio(); });
-  }, function () { UI.error = 'Sin conexión.'; pideDir(); });
-};
 
 /* ---------- 2. Inicio: todos los municipios ---------- */
 /* «Vencido» en el padrón: solicitudes sin respuesta en más de 30 días y eventos con fecha pasada sin cerrar.
@@ -130,7 +83,7 @@ function inicio() {
   UI.vista = 'inicio';
   if (!D) put(cab(true) + '<div class="carga"><div class="rueda"></div><p class="mut">Buscando tus municipios…</p></div>');
   return dir({a: 'lista'}).then(function (r) {
-    if (r && r.claveMala) { UI.error = ''; return pideDir(); }
+    if (r && (r.sesionMala || r.claveMala)) { UI.error = 'Tu sesión venció. Vuelve a entrar con Google.'; D = null; return B.ponSes('').then(entrar); }
     if (!r || !r.ok) throw new Error((r && r.error) || 'directorio');
     D = r; pinta();
     return Promise.all(D.municipios.map(function (m) {
@@ -231,7 +184,7 @@ ACC.guardaClave = function (id, b) {
 
 /* ---------- 4. Mando: agregar, versiones, accesos, municipios, bitácora, este celular ---------- */
 /* «Conócenos» corto (estándar, sección 10 A). */
-var CONOCENOS = '<details class="card conoce"><summary><b>Conócenos</b></summary><p class="aviso">Padrón · Mando es la app de mando del Padrón integral de beneficiarios, hecha por el <b>Centro de Ingeniería Democrática</b>. Junta en un solo lugar a todos los ayuntamientos que usan el padrón: cuántas personas y entregas llevan, lo vencido y lo que requiere atención. Los datos de cada municipio viven en su propia cuenta de Google; aquí solo se ven resúmenes. Las claves se guardan solo en este aparato, cifradas con tu PIN.</p></details>';
+var CONOCENOS = '<details class="card conoce"><summary><b>Conócenos</b></summary><p class="aviso">Padrón · Mando es la app de mando del Padrón integral de beneficiarios, hecha por el <b>Centro de Ingeniería Democrática</b>. Junta en un solo lugar a todos los ayuntamientos que usan el padrón: cuántas personas y entregas llevan, lo vencido y lo que requiere atención. Los datos de cada municipio viven en su propia cuenta de Google; aquí solo se ven resúmenes. Se entra con la cuenta de Google del CID; las claves de mando se guardan solo en este aparato, cifradas.</p></details>';
 function menu() {
   UI.vista = 'menu';
   var L = D ? D.municipios : [], acc = D ? D.accesos : [];
@@ -254,8 +207,8 @@ function menu() {
   h += '<div class="card"><b>Cuentas con acceso a la maestra</b>' + (acc.length ? acc.map(function (c) {
     return '<div class="fila-m"><span style="flex:1;min-width:0;overflow-wrap:anywhere">' + esc(c) + '</span><button class="btn" type="button" data-a="quitarAcceso" data-v="' + esc(c) + '">Quitar</button></div>';
   }).join('') : '<p class="mut">Ninguna todavía.</p>') + '</div>';
-  h += '<div class="card"><b>Este celular</b><p class="aviso">' + plural(B.cuantas(), 'clave de mando guardada', 'claves de mando guardadas') + ', cifradas con tu PIN.</p><div class="barra-sup">' +
-    boton('bloquear', '🔒 Cerrar (pedir PIN)', '', 'btn') + boton('olvidarTodo', 'Borrar todas las claves de este celular', '', 'btn') + '</div></div>' + CONOCENOS + volver();
+  h += '<div class="card"><b>Este celular</b><p class="aviso">' + plural(B.cuantas(), 'clave de mando guardada', 'claves de mando guardadas') + ', cifradas en este celular. Entraste con la cuenta de Google del CID.</p><div class="barra-sup">' +
+    boton('salir', '🚪 Salir de Mando', '', 'btn') + boton('olvidarTodo', 'Borrar todas las claves de este celular', '', 'btn') + '</div></div>' + CONOCENOS + volver();
   put(h);
 }
 ACC.menu = function () { UI.error = ''; if (!D) return; menu(); window.scrollTo(0, 0); };
@@ -273,8 +226,8 @@ ACC.quitarAcceso = function (v, b) { if (!dosToques(b)) return; ocupado(b); dir(
 ACC.ocultar = function (v, b) { ocupado(b); dir({a: 'ocultar', id: v}).then(trasMando('Oculto de la lista.'), falla); };
 ACC.mostrar = function (v, b) { ocupado(b); dir({a: 'mostrar', id: v}).then(trasMando('De vuelta en la lista.'), falla); };
 ACC.olvidar = function (id, b) { if (!dosToques(b)) return; B.ponClave(id, '').then(function () { delete R[id]; toast('Clave olvidada en este celular.'); menu(); }); };
-ACC.bloquear = function () { B.cerrar(); D = null; R = {}; UI.error = ''; pidePin(); };
-ACC.olvidarTodo = function (v, b) { if (!dosToques(b, 'Se borran todas. Toca otra vez para seguir.')) return; B.olvidarTodo(); D = null; R = {}; UI.error = ''; primeraVez(); };
+ACC.salir = function (v, b) { ocupado(b, 'Saliendo…'); var fin = function () { return B.ponSes('').then(function () { D = null; R = {}; UI.error = ''; entrar(); }); }; dir({a: 'salir'}).then(fin, fin); };
+ACC.olvidarTodo = function (v, b) { if (!dosToques(b, 'Se borran todas. Toca otra vez para seguir.')) return; dir({a: 'salir'}).catch(function () {}).then(function () { return B.olvidarTodo(); }).then(function () { D = null; R = {}; UI.error = ''; entrar(); }); };
 /* ---------- 5b. Personas de un municipio: «Enlace», «WhatsApp» y «Ver como» (estándar: enlaces desde la app de mando) ----------
    El padrón guarda solo la huella de cada enlace: «Enlace» crea uno nuevo y el anterior deja de servir (dos toques). */
 function wa(tel, t) { tel = String(tel || '').replace(/\D/g, ''); if (tel.length === 10) tel = '52' + tel; return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(t); }
